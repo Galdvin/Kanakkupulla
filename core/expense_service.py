@@ -51,7 +51,7 @@ class ExpenseService:
         db = SessionLocal()
         try:
             account = db.query(Account).filter_by(id=account_id).first()
-            if not account or not account.is_active:
+            if not account:
                 return False, "Invalid payment account", None
 
             txn = FinancialTransaction(
@@ -117,6 +117,12 @@ class ExpenseService:
             db.commit()
             db.refresh(txn)
             db.expunge(txn)
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Expense recorded successfully", txn
         except Exception as e:
             db.rollback()
@@ -219,6 +225,12 @@ class ExpenseService:
             )
             db.add(log)
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Expense reversed successfully"
         except Exception as e:
             db.rollback()
@@ -302,6 +314,12 @@ class ExpenseService:
                     entry.account_id = account_id
 
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Expense updated successfully"
         except Exception as e:
             db.rollback()

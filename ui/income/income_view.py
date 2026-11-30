@@ -220,6 +220,15 @@ class IncomeView(QWidget):
         super().__init__(parent)
         self.init_ui()
         self.load_income()
+        try:
+            from core.events import AppEvents
+            AppEvents.accounts_changed.connect(self.load_income)
+            AppEvents.transactions_changed.connect(self.load_income)
+        except Exception:
+            pass
+
+    def refresh(self):
+        self.load_income()
 
     def init_ui(self):
         layout = QVBoxLayout(self)

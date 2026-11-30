@@ -48,7 +48,7 @@ class CategoryService:
             db.close()
 
     @staticmethod
-    def create_category(name: str, color: str = "#38bdf8", icon: str = "folder") -> Tuple[bool, str, Optional[Category]]:
+    def create_category(name: str, color: str = "#38bdf8", icon: str = "folder", is_active: bool = True) -> Tuple[bool, str, Optional[Category]]:
         if not AuthService.can_modify_transactions():
             return False, "Unauthorized action", None
             
@@ -60,10 +60,13 @@ class CategoryService:
         try:
             existing = db.query(Category).filter_by(name=name).first()
             if existing:
+                if is_active and not existing.is_active:
+                    existing.is_active = True
+                    db.commit()
                 db.expunge(existing)
                 return True, "Category already exists", existing
 
-            cat = Category(name=name, color=color, icon=icon, is_active=True)
+            cat = Category(name=name, color=color, icon=icon, is_active=is_active)
             db.add(cat)
             db.commit()
             db.refresh(cat)

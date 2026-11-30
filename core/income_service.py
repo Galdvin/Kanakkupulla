@@ -115,6 +115,12 @@ class IncomeService:
             _ = txn.account.name if txn.account else None
             _ = txn.paid_by_member.name if txn.paid_by_member else None
             db.expunge(txn)
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Income recorded successfully", txn
         except Exception as e:
             db.rollback()
@@ -215,6 +221,12 @@ class IncomeService:
             )
             db.add(log)
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Income deleted successfully"
         except Exception as e:
             db.rollback()
@@ -276,6 +288,12 @@ class IncomeService:
                     entry.account_id = account_id
 
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Income updated successfully"
         except Exception as e:
             db.rollback()

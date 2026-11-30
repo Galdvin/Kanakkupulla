@@ -28,6 +28,40 @@ class ExpensesView(QWidget):
         self.expense_kind = expense_kind
         self.init_ui()
         self.load_expenses()
+        try:
+            from core.events import AppEvents
+            AppEvents.transactions_changed.connect(self.load_expenses)
+            AppEvents.categories_changed.connect(self.reload_filters)
+            AppEvents.members_changed.connect(self.reload_filters)
+        except Exception:
+            pass
+
+    def reload_filters(self):
+        curr_cat = self.cat_filter.currentData()
+        self.cat_filter.blockSignals(True)
+        self.cat_filter.clear()
+        self.cat_filter.addItem("All Categories", None)
+        for c in CategoryService.get_all_categories():
+            self.cat_filter.addItem(c.name, c.id)
+        idx = self.cat_filter.findData(curr_cat)
+        if idx >= 0:
+            self.cat_filter.setCurrentIndex(idx)
+        self.cat_filter.blockSignals(False)
+
+        curr_user = self.user_filter.currentData()
+        self.user_filter.blockSignals(True)
+        self.user_filter.clear()
+        self.user_filter.addItem("All Members", None)
+        for m in FamilyService.get_all_members():
+            self.user_filter.addItem(f"{m.name} ({m.relation_type})", m.id)
+        idx = self.user_filter.findData(curr_user)
+        if idx >= 0:
+            self.user_filter.setCurrentIndex(idx)
+        self.user_filter.blockSignals(False)
+
+    def refresh(self):
+        self.reload_filters()
+        self.load_expenses()
 
     def init_ui(self):
         layout = QVBoxLayout(self)

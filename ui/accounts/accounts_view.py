@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QDate
 from core.accounting_service import AccountService
+from core.events import AppEvents
 from core.financial_utils import format_inr, inr_to_paise
 from config.constants import AccountType
 from ui.table_helper import configure_fintech_table, ACCOUNTS_WIDTHS
@@ -188,6 +189,10 @@ class AccountsView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.init_ui()
+        self.load_accounts()
+        AppEvents.accounts_changed.connect(self.load_accounts)
+
+    def refresh(self):
         self.load_accounts()
 
     def init_ui(self):

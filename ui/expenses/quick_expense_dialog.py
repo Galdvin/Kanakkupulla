@@ -6,7 +6,7 @@ clean 2-column cell display, and instant category + account assignment.
 from datetime import date
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
-    QComboBox, QPushButton, QMessageBox, QWidget, QFrame
+    QComboBox, QPushButton, QMessageBox, QWidget, QFrame, QCheckBox
 )
 from PySide6.QtCore import Qt
 from core.expense_service import ExpenseService
@@ -44,10 +44,83 @@ class QuickExpenseDialog(QDialog):
         self.expense_kind = expense_kind
         is_occasional = (self.expense_kind == ExpenseKind.OCCASIONAL.value)
         self.setWindowTitle(f"⚡ Quick Expense Entry - {'Occasional / Other' if is_occasional else 'Daily'}")
-        self.resize(540, 560)
-        self.setMinimumSize(500, 520)
+        self.resize(560, 600)
+        self.setMinimumSize(520, 540)
         self.setStyleSheet(INPUT_STYLE)
         self.init_ui()
+
+    def _build_combo_with_other(self, label_text: str, combo: QComboBox, placeholder: str):
+        cell = QWidget()
+        c_lay = QVBoxLayout(cell)
+        c_lay.setContentsMargins(0, 0, 0, 0)
+        c_lay.setSpacing(4)
+        c_lay.setAlignment(Qt.AlignTop)
+
+        lbl = QLabel(label_text)
+        lbl.setStyleSheet(FIELD_LABEL_STYLE)
+        combo.setFixedHeight(38)
+        c_lay.addWidget(lbl)
+        c_lay.addWidget(combo)
+
+        # Custom expandable frame
+        custom_frame = QWidget()
+        cf_lay = QVBoxLayout(custom_frame)
+        cf_lay.setContentsMargins(0, 4, 0, 0)
+        cf_lay.setSpacing(4)
+
+        line_edit = QLineEdit()
+        line_edit.setPlaceholderText(placeholder)
+        line_edit.setFixedHeight(34)
+        line_edit.setStyleSheet("""
+            QLineEdit {
+                background-color: #0f172a;
+                color: #f8fafc;
+                border: 1px solid #14b8a6;
+                border-radius: 6px;
+                padding: 4px 10px;
+                font-size: 12px;
+            }
+            QLineEdit:focus {
+                border: 1px solid #2dd4bf;
+                background-color: #0b1120;
+            }
+        """)
+
+        master_cb = QCheckBox("Add to Master list (permanent in dropdown)")
+        master_cb.setChecked(True)
+        master_cb.setCursor(Qt.PointingHandCursor)
+        master_cb.setStyleSheet("""
+            QCheckBox {
+                color: #2dd4bf;
+                font-size: 11px;
+                font-weight: 600;
+            }
+        """)
+
+        def on_cb_toggled(checked):
+            if checked:
+                master_cb.setText("Add to Master list (permanent in dropdown)")
+                master_cb.setStyleSheet("QCheckBox { color: #2dd4bf; font-size: 11px; font-weight: 600; }")
+            else:
+                master_cb.setText("Just an entry (one-off, won't save to dropdown)")
+                master_cb.setStyleSheet("QCheckBox { color: #94a3b8; font-size: 11px; font-weight: 600; }")
+
+        master_cb.toggled.connect(on_cb_toggled)
+
+        cf_lay.addWidget(line_edit)
+        cf_lay.addWidget(master_cb)
+        custom_frame.setVisible(False)
+        c_lay.addWidget(custom_frame)
+
+        def on_combo_changed():
+            is_other = (combo.currentData() == "__OTHER__")
+            custom_frame.setVisible(is_other)
+            if is_other:
+                line_edit.setFocus()
+            self.adjustSize()
+
+        combo.currentIndexChanged.connect(on_combo_changed)
+        return cell, line_edit, master_cb, custom_frame
 
     def init_ui(self):
         root_layout = QVBoxLayout(self)
@@ -177,31 +250,27 @@ class QuickExpenseDialog(QDialog):
         row5 = QHBoxLayout()
         row5.setSpacing(12)
 
-        col_cat = QVBoxLayout()
-        col_cat.setSpacing(4)
-        cat_lbl = QLabel("Category *")
-        cat_lbl.setStyleSheet(FIELD_LABEL_STYLE)
-        col_cat.addWidget(cat_lbl)
         self.cat_combo = QComboBox()
         self.cat_combo.setCursor(Qt.PointingHandCursor)
         self.cat_combo.setFixedHeight(38)
         for cat in CategoryService.get_all_categories():
             self.cat_combo.addItem(cat.name, cat.id)
-        col_cat.addWidget(self.cat_combo)
-        row5.addLayout(col_cat, stretch=1)
+        self.cat_combo.addItem("➕ Other (Custom Category)...", "__OTHER__")
+        col_cat, self.custom_cat_input, self.custom_cat_cb, self.custom_cat_frame = self._build_combo_with_other(
+            "Category *", self.cat_combo, "Enter custom category name"
+        )
+        row5.addWidget(col_cat, stretch=1)
 
-        col_acc = QVBoxLayout()
-        col_acc.setSpacing(4)
-        acc_lbl = QLabel("Paid From Account *")
-        acc_lbl.setStyleSheet(FIELD_LABEL_STYLE)
-        col_acc.addWidget(acc_lbl)
         self.acc_combo = QComboBox()
         self.acc_combo.setCursor(Qt.PointingHandCursor)
         self.acc_combo.setFixedHeight(38)
         for acc in AccountService.get_all_accounts():
             self.acc_combo.addItem(f"{acc.name} ({acc.account_type})", acc.id)
-        col_acc.addWidget(self.acc_combo)
-        row5.addLayout(col_acc, stretch=1)
+        self.acc_combo.addItem("➕ Other (Custom Account)...", "__OTHER__")
+        col_acc, self.custom_acc_input, self.custom_acc_cb, self.custom_acc_frame = self._build_combo_with_other(
+            "Paid From Account *", self.acc_combo, "Enter custom account name"
+        )
+        row5.addWidget(col_acc, stretch=1)
 
         root_layout.addLayout(row5)
 
@@ -209,30 +278,31 @@ class QuickExpenseDialog(QDialog):
         row6 = QHBoxLayout()
         row6.setSpacing(12)
 
-        col_payer = QVBoxLayout()
-        col_payer.setSpacing(4)
-        payer_lbl = QLabel("Paid By *")
-        payer_lbl.setStyleSheet(FIELD_LABEL_STYLE)
-        col_payer.addWidget(payer_lbl)
         self.payer_combo = QComboBox()
         self.payer_combo.setCursor(Qt.PointingHandCursor)
         self.payer_combo.setFixedHeight(38)
         for m in FamilyService.get_all_members():
             self.payer_combo.addItem(f"{m.name} ({m.relation_type})", m.id)
-        col_payer.addWidget(self.payer_combo)
-        row6.addLayout(col_payer, stretch=1)
+        self.payer_combo.addItem("➕ Other (Custom Person)...", "__OTHER__")
+        col_payer, self.custom_payer_input, self.custom_payer_cb, self.custom_payer_frame = self._build_combo_with_other(
+            "Paid By *", self.payer_combo, "Enter custom person name"
+        )
+        row6.addWidget(col_payer, stretch=1)
 
-        col_pm = QVBoxLayout()
-        col_pm.setSpacing(4)
+        col_pm = QWidget()
+        col_pm_lay = QVBoxLayout(col_pm)
+        col_pm_lay.setContentsMargins(0, 0, 0, 0)
+        col_pm_lay.setSpacing(4)
+        col_pm_lay.setAlignment(Qt.AlignTop)
         pm_lbl = QLabel("Payment Method")
         pm_lbl.setStyleSheet(FIELD_LABEL_STYLE)
-        col_pm.addWidget(pm_lbl)
+        col_pm_lay.addWidget(pm_lbl)
         self.pm_combo = QComboBox()
         self.pm_combo.setCursor(Qt.PointingHandCursor)
         self.pm_combo.setFixedHeight(38)
         self.pm_combo.addItems(["Cash", "UPI", "Debit Card", "Credit Card", "Net Banking", "Wallet", "Other"])
-        col_pm.addWidget(self.pm_combo)
-        row6.addLayout(col_pm, stretch=1)
+        col_pm_lay.addWidget(self.pm_combo)
+        row6.addWidget(col_pm, stretch=1)
 
         root_layout.addLayout(row6)
 
@@ -258,6 +328,9 @@ class QuickExpenseDialog(QDialog):
         save_btn.clicked.connect(self.save)
         self.amount_input.returnPressed.connect(self.save)
         self.title_input.returnPressed.connect(self.save)
+        self.custom_cat_input.returnPressed.connect(self.save)
+        self.custom_acc_input.returnPressed.connect(self.save)
+        self.custom_payer_input.returnPressed.connect(self.save)
         root_layout.addWidget(save_btn)
 
         # Initial state for event input
@@ -295,17 +368,89 @@ class QuickExpenseDialog(QDialog):
             QMessageBox.warning(self, "Validation", "Please enter a valid positive amount")
             return
 
+        # 1. Resolve Category
+        cat_id = self.cat_combo.currentData()
+        if cat_id == "__OTHER__":
+            cat_name = self.custom_cat_input.text().strip()
+            if not cat_name:
+                QMessageBox.warning(self, "Validation", "Please enter a name for the custom category.")
+                self.custom_cat_input.setFocus()
+                return
+            add_master = self.custom_cat_cb.isChecked()
+            ok, err_msg, cat_obj = CategoryService.create_category(name=cat_name, is_active=add_master)
+            if not ok or not cat_obj:
+                QMessageBox.warning(self, "Error", f"Failed to create category: {err_msg}")
+                return
+            cat_id = cat_obj.id
+            if add_master:
+                insert_idx = max(0, self.cat_combo.count() - 1)
+                self.cat_combo.insertItem(insert_idx, cat_obj.name, cat_obj.id)
+                self.cat_combo.blockSignals(True)
+                self.cat_combo.setCurrentIndex(insert_idx)
+                self.cat_combo.blockSignals(False)
+                self.custom_cat_frame.setVisible(False)
+        elif not cat_id:
+            QMessageBox.warning(self, "Validation", "Please select an expense category.")
+            return
+
+        # 2. Resolve Account
         acc_id = self.acc_combo.currentData()
-        if not acc_id:
+        if acc_id == "__OTHER__":
+            acc_name = self.custom_acc_input.text().strip()
+            if not acc_name:
+                QMessageBox.warning(self, "Validation", "Please enter a name for the custom payment account.")
+                self.custom_acc_input.setFocus()
+                return
+            add_master = self.custom_acc_cb.isChecked()
+            ok, err_msg, acc_obj = AccountService.create_account(
+                name=acc_name,
+                account_type="Other",
+                is_active=add_master
+            )
+            if not ok or not acc_obj:
+                QMessageBox.warning(self, "Error", f"Failed to create account: {err_msg}")
+                return
+            acc_id = acc_obj.id
+            if add_master:
+                insert_idx = max(0, self.acc_combo.count() - 1)
+                self.acc_combo.insertItem(insert_idx, f"{acc_obj.name} ({acc_obj.account_type})", acc_obj.id)
+                self.acc_combo.blockSignals(True)
+                self.acc_combo.setCurrentIndex(insert_idx)
+                self.acc_combo.blockSignals(False)
+                self.custom_acc_frame.setVisible(False)
+        elif not acc_id:
             QMessageBox.warning(self, "Validation", "Please select a payment account.")
             return
 
+        # 3. Resolve Paid By
         payer_id = self.payer_combo.currentData()
-        if not payer_id:
+        if payer_id == "__OTHER__":
+            payer_name = self.custom_payer_input.text().strip()
+            if not payer_name:
+                QMessageBox.warning(self, "Validation", "Please enter a name for the custom payer.")
+                self.custom_payer_input.setFocus()
+                return
+            add_master = self.custom_payer_cb.isChecked()
+            ok, err_msg, mem_obj = FamilyService.add_family_member(
+                name=payer_name,
+                relation_type="Other",
+                is_active=add_master
+            )
+            if not ok or not mem_obj:
+                QMessageBox.warning(self, "Error", f"Failed to add person: {err_msg}")
+                return
+            payer_id = mem_obj.id
+            if add_master:
+                insert_idx = max(0, self.payer_combo.count() - 1)
+                self.payer_combo.insertItem(insert_idx, f"{mem_obj.name} ({mem_obj.relation_type})", mem_obj.id)
+                self.payer_combo.blockSignals(True)
+                self.payer_combo.setCurrentIndex(insert_idx)
+                self.payer_combo.blockSignals(False)
+                self.custom_payer_frame.setVisible(False)
+        elif not payer_id:
             QMessageBox.warning(self, "Validation", "Please select who paid for this expense.")
             return
 
-        cat_id = self.cat_combo.currentData()
         kind = self.kind_combo.currentData() or self.expense_kind
         pm = self.pm_combo.currentText()
         event = self.event_input.text().strip() if (kind == ExpenseKind.OCCASIONAL.value and hasattr(self, "event_input")) else None

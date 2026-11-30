@@ -39,12 +39,13 @@ class AccountService:
     @staticmethod
     def create_account(
         name: str,
-        account_type: str,
+        account_type: str = AccountType.CASH.value,
         opening_balance_paise: int = 0,
         credit_limit_paise: int = 0,
         institution_name: Optional[str] = None,
         account_number_masked: Optional[str] = None,
-        notes: Optional[str] = None
+        notes: Optional[str] = None,
+        is_active: bool = True
     ) -> Tuple[bool, str, Optional[Account]]:
         name = name.strip()
         if not name:
@@ -54,6 +55,14 @@ class AccountService:
         try:
             existing = db.query(Account).filter_by(name=name).first()
             if existing:
+                if is_active and not existing.is_active:
+                    existing.is_active = True
+                    db.commit()
+                    try:
+                        from core.events import AppEvents
+                        AppEvents.accounts_changed.emit()
+                    except Exception:
+                        pass
                 db.expunge(existing)
                 return True, "Account already exists", existing
 
@@ -66,12 +75,17 @@ class AccountService:
                 institution_name=institution_name,
                 account_number_masked=account_number_masked,
                 notes=notes,
-                is_active=True
+                is_active=is_active
             )
             db.add(acc)
             db.commit()
             db.refresh(acc)
             db.expunge(acc)
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+            except Exception:
+                pass
             return True, "Account created successfully", acc
         except Exception as e:
             db.rollback()
@@ -169,6 +183,12 @@ class AccountService:
             db.add(log)
 
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.transactions_changed.emit()
+            except Exception:
+                pass
             return True, "Transfer executed successfully"
         except Exception as e:
             db.rollback()
@@ -218,6 +238,11 @@ class AccountService:
             acc.institution_name = institution_name.strip() if institution_name else None
             acc.notes = notes.strip() if notes else None
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+            except Exception:
+                pass
             return True, "Account updated successfully"
         except Exception as e:
             db.rollback()
@@ -237,6 +262,11 @@ class AccountService:
                 return False, "Account not found"
             acc.is_active = False
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+            except Exception:
+                pass
             return True, "Account deactivated successfully"
         except Exception as e:
             db.rollback()

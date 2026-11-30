@@ -54,23 +54,23 @@ ACCOUNTS_WIDTHS = {
 }
 
 LEDGER_WIDTHS = {
-    0: 85,   # Entry ID
-    1: 85,   # Txn ID
-    2: 130,  # Date
-    3: 220,  # Account
-    4: 220,  # Description (Stretch)
-    5: 160,  # Debit (₹)
-    6: 160,  # Credit (₹)
+    0: 70,   # Entry ID
+    1: 70,   # Txn ID
+    2: 110,  # Date
+    3: 180,  # Account
+    4: 180,  # Description (Stretch)
+    5: 130,  # Debit (₹)
+    6: 130,  # Credit (₹)
 }
 
 PASSBOOK_WIDTHS = {
-    0: 85,   # Txn ID
-    1: 130,  # Date
-    2: 180,  # Account
-    3: 220,  # Description (Stretch)
-    4: 160,  # Category / Head
-    5: 180,  # Debits / Money Out (₹)
-    6: 180,  # Credits / Money In (₹)
+    0: 70,   # Txn ID
+    1: 110,  # Date
+    2: 160,  # Account
+    3: 180,  # Description (Stretch)
+    4: 140,  # Category / Head
+    5: 135,  # Debits / Money Out (₹)
+    6: 135,  # Credits / Money In (₹)
 }
 
 SUBSCRIPTION_WIDTHS = {

@@ -36,7 +36,7 @@ class FamilyService:
             db.close()
 
     @staticmethod
-    def add_family_member(name: str, relation_type: str = "Member", create_login: bool = False, username: Optional[str] = None, password: Optional[str] = None, role: str = "Family Member") -> Tuple[bool, str, Optional[FamilyMember]]:
+    def add_family_member(name: str, relation_type: str = "Member", create_login: bool = False, username: Optional[str] = None, password: Optional[str] = None, role: str = "Family Member", is_active: bool = True) -> Tuple[bool, str, Optional[FamilyMember]]:
         name = name.strip()
         if not name:
             return False, "Member name is required", None
@@ -48,6 +48,14 @@ class FamilyService:
                 fam = FamilyProfile(family_name="My Family")
                 db.add(fam)
                 db.flush()
+
+            existing_member = db.query(FamilyMember).filter_by(family_id=fam.id, name=name).first()
+            if existing_member:
+                if is_active and not existing_member.is_active:
+                    existing_member.is_active = True
+                    db.commit()
+                db.expunge(existing_member)
+                return True, "Family member already exists", existing_member
 
             user_id = None
             if create_login:
@@ -74,7 +82,7 @@ class FamilyService:
                 name=name,
                 relation_type=relation_type,
                 user_id=user_id,
-                is_active=True
+                is_active=is_active
             )
             db.add(member)
             db.commit()
