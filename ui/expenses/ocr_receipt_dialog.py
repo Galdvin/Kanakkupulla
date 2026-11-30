@@ -20,6 +20,7 @@ from core.attachment_service import AttachmentService
 from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.category_service import CategoryService
+from ui.widgets.datepicker import FintechDatePicker
 
 
 class SmartReceiptReviewDialog(QDialog):
@@ -194,9 +195,7 @@ class SmartReceiptReviewDialog(QDialog):
         self.amount_input.setPlaceholderText("e.g. 2500.00")
         grid.addWidget(make_field_cell("AMOUNT (₹) *", self.amount_input), 1, 0)
 
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate())
+        self.date_edit = FintechDatePicker()
         grid.addWidget(make_field_cell("BILL DATE *", self.date_edit), 1, 1)
 
         # Row 2: Category & Account

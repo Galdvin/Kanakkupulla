@@ -14,6 +14,7 @@ from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.savings_service import SavingsService
 from config.constants import GoalPriority
+from ui.widgets.datepicker import FintechDatePicker
 
 class SavingsGoalDialog(QDialog):
     def __init__(self, parent=None):
@@ -88,11 +89,8 @@ class SavingsGoalDialog(QDialog):
         
         lbl_date = QLabel("Target Date *")
         grid_row.addWidget(lbl_date, 0, 0)
-        self.target_date_edit = QDateEdit()
-        self.target_date_edit.setFixedHeight(38)
-        self.target_date_edit.setCalendarPopup(True)
         t = date.today()
-        self.target_date_edit.setDate(QDate(t.year + 1, t.month, t.day))
+        self.target_date_edit = FintechDatePicker(QDate(t.year + 1, t.month, t.day))
         grid_row.addWidget(self.target_date_edit, 1, 0)
 
         lbl_priority = QLabel("Priority")
@@ -277,11 +275,8 @@ class SavingsContributionDialog(QDialog):
 
         # Date
         layout.addWidget(QLabel("Contribution Date"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setFixedHeight(38)
-        self.date_edit.setCalendarPopup(True)
         today = date.today()
-        self.date_edit.setDate(QDate(today.year, today.month, today.day))
+        self.date_edit = FintechDatePicker(QDate(today.year, today.month, today.day))
         layout.addWidget(self.date_edit)
 
         # Notes

@@ -48,7 +48,12 @@ class AccountingEngineService:
             paginated = q.order_by(LedgerEntry.entry_date.desc(), LedgerEntry.id.desc()).offset(offset).limit(limit).all()
             for entry in paginated:
                 _ = entry.account.name if entry.account else None
-                _ = entry.transaction.title if entry.transaction else None
+                if entry.transaction:
+                    _ = entry.transaction.title
+                    try:
+                        _ = entry.transaction.category.name if entry.transaction.category else None
+                    except Exception:
+                        pass
                 db.expunge(entry)
 
             return paginated, total_count, {

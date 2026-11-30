@@ -14,7 +14,8 @@ from PySide6.QtGui import QColor
 from core.accounting_service_engine import AccountingEngineService
 from core.accounting_service import AccountService
 from core.financial_utils import format_inr, format_date
-from ui.table_helper import configure_fintech_table, LEDGER_WIDTHS
+from ui.table_helper import configure_fintech_table, LEDGER_WIDTHS, PASSBOOK_WIDTHS
+
 
 class GeneralLedgerView(QWidget):
     def __init__(self, parent=None):
@@ -27,7 +28,7 @@ class GeneralLedgerView(QWidget):
         root.setContentsMargins(20, 20, 20, 20)
         root.setSpacing(14)
 
-        # Header
+        # 1. Header Bar
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title = QLabel("Double-Entry General Ledger")
@@ -40,29 +41,145 @@ class GeneralLedgerView(QWidget):
         header.addStretch()
 
         verify_btn = QPushButton("⚖ Verify Ledger Balance")
+        verify_btn.setFixedHeight(36)
+        verify_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #0f766e; color: #f8fafc; font-weight: 600;
+                padding: 0 16px; border-radius: 6px; font-size: 13px; border: none;
+            }
+            QPushButton:hover { background-color: #0d9488; }
+        """)
         verify_btn.clicked.connect(self.run_balance_verification)
         header.addWidget(verify_btn)
 
         refresh_btn = QPushButton("Refresh")
+        refresh_btn.setFixedHeight(36)
+        refresh_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #334155; color: #f8fafc; font-weight: 600;
+                padding: 0 16px; border-radius: 6px; font-size: 13px; border: none;
+            }
+            QPushButton:hover { background-color: #475569; }
+        """)
         refresh_btn.clicked.connect(self.load_ledger)
         header.addWidget(refresh_btn)
         root.addLayout(header)
 
-        # Filter Bar
+        # 2. Top Summary KPI Metric Cards (3 distinct cards, no horizontal cramping)
+        metrics_bar = QHBoxLayout()
+        metrics_bar.setSpacing(14)
+
+        CARD_STYLE = """
+            QFrame {
+                background-color: #0e1526;
+                border: 1px solid #1e293b;
+                border-radius: 10px;
+                padding: 12px 16px;
+            }
+        """
+
+        # Card 1: Expenses / Debits
+        card1 = QFrame()
+        card1.setStyleSheet(CARD_STYLE)
+        c1_lay = QVBoxLayout(card1)
+        c1_lay.setContentsMargins(12, 10, 12, 10)
+        c1_lay.setSpacing(4)
+        self.card1_title = QLabel("TOTAL EXPENSES (DEBITED)")
+        self.card1_title.setStyleSheet("font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px;")
+        self.metric1_lbl = QLabel("₹0.00")
+        self.metric1_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #fb7185;")
+        self.card1_sub = QLabel("Outflow from accounts")
+        self.card1_sub.setStyleSheet("font-size: 11px; color: #64748b;")
+        c1_lay.addWidget(self.card1_title)
+        c1_lay.addWidget(self.metric1_lbl)
+        c1_lay.addWidget(self.card1_sub)
+        metrics_bar.addWidget(card1)
+
+        # Card 2: Income / Credits
+        card2 = QFrame()
+        card2.setStyleSheet(CARD_STYLE)
+        c2_lay = QVBoxLayout(card2)
+        c2_lay.setContentsMargins(12, 10, 12, 10)
+        c2_lay.setSpacing(4)
+        self.card2_title = QLabel("TOTAL INCOME (CREDITED)")
+        self.card2_title.setStyleSheet("font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px;")
+        self.metric2_lbl = QLabel("₹0.00")
+        self.metric2_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #10b981;")
+        self.card2_sub = QLabel("Inflow to accounts")
+        self.card2_sub.setStyleSheet("font-size: 11px; color: #64748b;")
+        c2_lay.addWidget(self.card2_title)
+        c2_lay.addWidget(self.metric2_lbl)
+        c2_lay.addWidget(self.card2_sub)
+        metrics_bar.addWidget(card2)
+
+        # Card 3: Net / Status
+        card3 = QFrame()
+        card3.setStyleSheet(CARD_STYLE)
+        c3_lay = QVBoxLayout(card3)
+        c3_lay.setContentsMargins(12, 10, 12, 10)
+        c3_lay.setSpacing(4)
+        self.card3_title = QLabel("NET SAVINGS / POSITION")
+        self.card3_title.setStyleSheet("font-size: 11px; font-weight: 700; color: #94a3b8; letter-spacing: 0.5px;")
+        self.metric3_lbl = QLabel("₹0.00")
+        self.metric3_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #38bdf8;")
+        self.card3_sub = QLabel("Net cashflow position")
+        self.card3_sub.setStyleSheet("font-size: 11px; color: #64748b;")
+        c3_lay.addWidget(self.card3_title)
+        c3_lay.addWidget(self.metric3_lbl)
+        c3_lay.addWidget(self.card3_sub)
+        metrics_bar.addWidget(card3)
+
+        root.addLayout(metrics_bar)
+
+        # 3. Dedicated Filter Bar (Separated from metrics so nothing is squeezed)
         filter_card = QFrame()
         filter_card.setProperty("class", "Card")
+        filter_card.setStyleSheet("""
+            QFrame {
+                background-color: #0e1526;
+                border: 1px solid #1e293b;
+                border-radius: 8px;
+            }
+        """)
         filter_layout = QHBoxLayout(filter_card)
-        filter_layout.setContentsMargins(12, 10, 12, 10)
+        filter_layout.setContentsMargins(14, 10, 14, 10)
+        filter_layout.setSpacing(14)
 
-        filter_layout.addWidget(QLabel("View Mode:"))
+        # View Mode dropdown
+        vm_lbl = QLabel("View Mode:")
+        vm_lbl.setStyleSheet("font-size: 12px; font-weight: 700; color: #94a3b8;")
+        filter_layout.addWidget(vm_lbl)
+
         self.view_mode_combo = QComboBox()
-        self.view_mode_combo.addItem("🏦 Bank Passbook Statement (Debits = Expenses, Credits = Income)", "PASSBOOK")
+        self.view_mode_combo.setFixedHeight(36)
+        self.view_mode_combo.setMinimumWidth(320)
+        self.view_mode_combo.setStyleSheet("""
+            QComboBox {
+                background-color: #1e293b; border: 1px solid #334155;
+                border-radius: 6px; padding: 0 12px; color: #f8fafc; font-size: 13px;
+            }
+            QComboBox:focus { border: 1px solid #14b8a6; }
+        """)
+        self.view_mode_combo.addItem("🏦 Bank Passbook Statement (Debits = Out, Credits = In)", "PASSBOOK")
         self.view_mode_combo.addItem("⚖ Double-Entry Journal (Accounting Books)", "JOURNAL")
         self.view_mode_combo.currentIndexChanged.connect(self.load_ledger)
         filter_layout.addWidget(self.view_mode_combo)
 
-        filter_layout.addWidget(QLabel("Account:"))
+        # Account dropdown
+        acc_lbl = QLabel("Account:")
+        acc_lbl.setStyleSheet("font-size: 12px; font-weight: 700; color: #94a3b8;")
+        filter_layout.addWidget(acc_lbl)
+
         self.acc_combo = QComboBox()
+        self.acc_combo.setFixedHeight(36)
+        self.acc_combo.setMinimumWidth(240)
+        self.acc_combo.setStyleSheet("""
+            QComboBox {
+                background-color: #1e293b; border: 1px solid #334155;
+                border-radius: 6px; padding: 0 12px; color: #f8fafc; font-size: 13px;
+            }
+            QComboBox:focus { border: 1px solid #14b8a6; }
+        """)
         self.acc_combo.addItem("All Accounts", None)
         for acc in AccountService.get_all_accounts():
             self.acc_combo.addItem(f"{acc.name} ({acc.account_type})", acc.id)
@@ -71,31 +188,23 @@ class GeneralLedgerView(QWidget):
 
         filter_layout.addStretch()
 
-        self.metric1_lbl = QLabel("Expenses: ₹0.00")
-        self.metric1_lbl.setStyleSheet("font-weight: 700; color: #fb7185; font-size: 14px;")
-        filter_layout.addWidget(self.metric1_lbl)
-
-        self.metric2_lbl = QLabel("Income: ₹0.00")
-        self.metric2_lbl.setStyleSheet("font-weight: 700; color: #10b981; font-size: 14px; padding-left: 15px;")
-        filter_layout.addWidget(self.metric2_lbl)
-
-        self.metric3_lbl = QLabel("Net: ₹0.00")
-        self.metric3_lbl.setStyleSheet("font-weight: 800; color: #38bdf8; padding-left: 20px;")
-        filter_layout.addWidget(self.metric3_lbl)
+        self.mode_badge = QLabel("Mode: Passbook")
+        self.mode_badge.setStyleSheet("color: #14b8a6; font-size: 12px; font-weight: 600; padding: 4px 10px; background-color: rgba(20, 184, 166, 0.15); border-radius: 6px;")
+        filter_layout.addWidget(self.mode_badge)
 
         root.addWidget(filter_card)
 
-        # Informational Guidance Banner
+        # 4. Informational Guidance Banner
         self.info_card = QFrame()
-        self.info_card.setStyleSheet("background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 6px 12px;")
+        self.info_card.setStyleSheet("background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;")
         info_layout = QHBoxLayout(self.info_card)
-        info_layout.setContentsMargins(10, 6, 10, 6)
+        info_layout.setContentsMargins(12, 8, 12, 8)
         self.info_lbl = QLabel()
         self.info_lbl.setStyleSheet("color: #94a3b8; font-size: 12px;")
         info_layout.addWidget(self.info_lbl)
         root.addWidget(self.info_card)
 
-        # Journal / Statement Table
+        # 5. Journal / Statement Table
         self.table = QTableWidget()
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
@@ -107,26 +216,41 @@ class GeneralLedgerView(QWidget):
 
         if mode == "PASSBOOK":
             # 1. Retail Bank Passbook Format (Expenses = Debits, Income = Credits)
+            self.mode_badge.setText("Mode: Bank Passbook")
+            self.mode_badge.setStyleSheet("color: #14b8a6; font-size: 12px; font-weight: 600; padding: 4px 10px; background-color: rgba(20, 184, 166, 0.15); border-radius: 6px;")
+
             headers = ["Txn ID", "Date", "Account", "Description", "Category / Head", "Debit / Money Out (₹)", "Credit / Money In (₹)"]
             self.table.setColumnCount(len(headers))
             self.table.setHorizontalHeaderLabels(headers)
-            configure_fintech_table(self.table, stretch_col=3, col_widths={
-                0: 70, 1: 100, 2: 170, 3: 200, 4: 150, 5: 140, 6: 140
-            })
+            configure_fintech_table(self.table, stretch_col=3, col_widths=PASSBOOK_WIDTHS)
 
             txns, count, summary = AccountingEngineService.get_bank_passbook_entries(account_id=acc_id)
             self.table.setRowCount(len(txns))
 
             for row, t in enumerate(txns):
-                self.table.setItem(row, 0, QTableWidgetItem(str(t.id)))
-                self.table.setItem(row, 1, QTableWidgetItem(format_date(t.transaction_date)))
+                # ID (centered)
+                id_item = QTableWidgetItem(str(t.id))
+                id_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 0, id_item)
+
+                # Date (centered, never truncated)
+                date_item = QTableWidgetItem(format_date(t.transaction_date))
+                date_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 1, date_item)
+
+                # Account & Description
                 self.table.setItem(row, 2, QTableWidgetItem(t.account.name if t.account else "-"))
                 self.table.setItem(row, 3, QTableWidgetItem(t.title or "-"))
+
+                # Category
                 cat_name = t.category.name if t.category else (t.expense_kind or ("Income" if t.transaction_type == "Income" else "General"))
                 self.table.setItem(row, 4, QTableWidgetItem(cat_name))
 
                 if t.transaction_type == "Income":
-                    self.table.setItem(row, 5, QTableWidgetItem("-"))
+                    dash_item = QTableWidgetItem("-")
+                    dash_item.setTextAlignment(Qt.AlignCenter)
+                    self.table.setItem(row, 5, dash_item)
+
                     c_item = QTableWidgetItem(format_inr(t.amount_paise))
                     c_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     c_item.setForeground(QColor("#10b981"))
@@ -136,20 +260,36 @@ class GeneralLedgerView(QWidget):
                     d_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     d_item.setForeground(QColor("#fb7185"))
                     self.table.setItem(row, 5, d_item)
-                    self.table.setItem(row, 6, QTableWidgetItem("-"))
 
-            self.metric1_lbl.setText(f"Expenses (Debited): {format_inr(summary['total_debits'])}")
-            self.metric1_lbl.setStyleSheet("font-weight: 700; color: #fb7185; font-size: 14px;")
-            self.metric2_lbl.setText(f"Income (Credited): {format_inr(summary['total_credits'])}")
-            self.metric2_lbl.setStyleSheet("font-weight: 700; color: #10b981; font-size: 14px; padding-left: 15px;")
+                    dash_item = QTableWidgetItem("-")
+                    dash_item.setTextAlignment(Qt.AlignCenter)
+                    self.table.setItem(row, 6, dash_item)
+
+            # Update KPI Cards
+            self.card1_title.setText("TOTAL EXPENSES (DEBITED)")
+            self.metric1_lbl.setText(format_inr(summary['total_debits']))
+            self.metric1_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #fb7185;")
+            self.card1_sub.setText("Total outflow from accounts")
+
+            self.card2_title.setText("TOTAL INCOME (CREDITED)")
+            self.metric2_lbl.setText(format_inr(summary['total_credits']))
+            self.metric2_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #10b981;")
+            self.card2_sub.setText("Total inflow to accounts")
+
             net = summary["net_inflow"]
             net_prefix = "+" if net >= 0 else ""
-            self.metric3_lbl.setText(f"Net Savings: {net_prefix}{format_inr(net)}")
-            self.metric3_lbl.setStyleSheet(f"font-weight: 800; color: {'#38bdf8' if net >= 0 else '#ef4444'}; padding-left: 20px;")
+            self.card3_title.setText("NET SAVINGS / CASHFLOW")
+            self.metric3_lbl.setText(f"{net_prefix}{format_inr(net)}")
+            self.metric3_lbl.setStyleSheet(f"font-size: 20px; font-weight: 800; color: {'#38bdf8' if net >= 0 else '#ef4444'};")
+            self.card3_sub.setText("Net cash balance change")
+
             self.info_lbl.setText("💡 Bank Passbook View: Money spent (Petrol ₹220, Groceries ₹320) is recorded as Debits (Money Out). Only income receipts (Salary ₹50,000) are recorded as Credits (Money In).")
 
         else:
             # 2. Formal Double-Entry Journal Mode
+            self.mode_badge.setText("Mode: Double-Entry Journal")
+            self.mode_badge.setStyleSheet("color: #38bdf8; font-size: 12px; font-weight: 600; padding: 4px 10px; background-color: rgba(56, 189, 248, 0.15); border-radius: 6px;")
+
             headers = ["Entry ID", "Txn ID", "Date", "Ledger Account", "Description", "Debit (₹)", "Credit (₹)"]
             self.table.setColumnCount(len(headers))
             self.table.setHorizontalHeaderLabels(headers)
@@ -159,21 +299,32 @@ class GeneralLedgerView(QWidget):
             self.table.setRowCount(len(entries))
 
             for row, e in enumerate(entries):
-                self.table.setItem(row, 0, QTableWidgetItem(str(e.id)))
-                self.table.setItem(row, 1, QTableWidgetItem(str(e.transaction_id)))
-                self.table.setItem(row, 2, QTableWidgetItem(format_date(e.entry_date)))
+                # Entry ID & Txn ID (centered)
+                e_id_item = QTableWidgetItem(str(e.id))
+                e_id_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 0, e_id_item)
+
+                t_id_item = QTableWidgetItem(str(e.transaction_id))
+                t_id_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 1, t_id_item)
+
+                # Date (centered, never truncated)
+                date_item = QTableWidgetItem(format_date(e.entry_date))
+                date_item.setTextAlignment(Qt.AlignCenter)
+                self.table.setItem(row, 2, date_item)
 
                 # Meaningful double-entry account distinction
                 desc = e.description or ""
                 if e.entry_type == "CREDIT" and desc.startswith("Paid for:"):
                     acc_display = f"{e.account.name} (Asset Outflow)" if e.account else "Cash/Bank Account"
                 elif e.entry_type == "DEBIT" and desc.startswith("Expense Category:"):
-                    cat_name = e.transaction.category.name if (e.transaction and e.transaction.category) else (e.transaction.title if e.transaction else "Expense")
+                    cat_name = desc.replace("Expense Category: ", "").strip()
                     acc_display = f"Expense: {cat_name} (Expense Incurred)"
                 elif e.entry_type == "DEBIT" and desc.startswith("Received Income:"):
                     acc_display = f"{e.account.name} (Asset Inflow)" if e.account else "Bank Account"
                 elif e.entry_type == "CREDIT" and desc.startswith("Revenue Credit:"):
-                    acc_display = f"Revenue: {e.transaction.title if e.transaction else 'Income'} (Revenue Earned)"
+                    rev_name = desc.replace("Revenue Credit: ", "").strip()
+                    acc_display = f"Revenue: {rev_name} (Revenue Earned)"
                 else:
                     acc_display = e.account.name if e.account else "-"
 
@@ -186,24 +337,41 @@ class GeneralLedgerView(QWidget):
                     d_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     d_item.setForeground(QColor("#10b981"))
                     self.table.setItem(row, 5, d_item)
-                    self.table.setItem(row, 6, QTableWidgetItem("-"))
+
+                    dash_item = QTableWidgetItem("-")
+                    dash_item.setTextAlignment(Qt.AlignCenter)
+                    self.table.setItem(row, 6, dash_item)
                 else: # CREDIT
-                    self.table.setItem(row, 5, QTableWidgetItem("-"))
+                    dash_item = QTableWidgetItem("-")
+                    dash_item.setTextAlignment(Qt.AlignCenter)
+                    self.table.setItem(row, 5, dash_item)
+
                     c_item = QTableWidgetItem(format_inr(e.amount_paise))
                     c_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                     c_item.setForeground(QColor("#fb7185"))
                     self.table.setItem(row, 6, c_item)
 
-            self.metric1_lbl.setText(f"Total Debits: {format_inr(summary['total_debits'])}")
-            self.metric1_lbl.setStyleSheet("font-weight: 700; color: #10b981; font-size: 14px;")
-            self.metric2_lbl.setText(f"Total Credits: {format_inr(summary['total_credits'])}")
-            self.metric2_lbl.setStyleSheet("font-weight: 700; color: #ef4444; font-size: 14px; padding-left: 15px;")
+            # Update KPI Cards
+            self.card1_title.setText("TOTAL DEBITS (DR)")
+            self.metric1_lbl.setText(format_inr(summary['total_debits']))
+            self.metric1_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #10b981;")
+            self.card1_sub.setText("Assets increased & Expenses incurred")
+
+            self.card2_title.setText("TOTAL CREDITS (CR)")
+            self.metric2_lbl.setText(format_inr(summary['total_credits']))
+            self.metric2_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #fb7185;")
+            self.card2_sub.setText("Assets decreased & Revenues earned")
+
+            self.card3_title.setText("EQUATION INTEGRITY")
             if summary["is_balanced"]:
                 self.metric3_lbl.setText("BALANCED ✓")
-                self.metric3_lbl.setStyleSheet("font-weight: 800; color: #14b8a6; padding-left: 20px;")
+                self.metric3_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #14b8a6;")
+                self.card3_sub.setText("Total Debits == Total Credits")
             else:
                 self.metric3_lbl.setText("UNBALANCED ✗")
-                self.metric3_lbl.setStyleSheet("font-weight: 800; color: #ef4444; padding-left: 20px;")
+                self.metric3_lbl.setStyleSheet("font-size: 20px; font-weight: 800; color: #ef4444;")
+                self.card3_sub.setText("Imbalance detected in ledger")
+
             self.info_lbl.setText("💡 Double-Entry Bookkeeping Rule: In formal accounting books, cash asset accounts credit when money goes out (Credit ₹220) and debit when money enters (Debit ₹50,000) to balance with category nominal accounts.")
 
     def run_balance_verification(self):

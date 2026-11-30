@@ -146,11 +146,13 @@ def test_full_financial_platform_lifecycle_e2e(tmp_path):
     assert ok_cc_pay is True
 
     # 6. Budget Creation & Status Check
+    import calendar
+    _, last_day = calendar.monthrange(today.year, today.month)
     ok_b, _, budget = BudgetService.create_budget(
         name="Household Monthly Budget",
         period_type="Monthly",
         start_date=date(today.year, today.month, 1),
-        end_date=date(today.year, today.month, 28),
+        end_date=date(today.year, today.month, last_day),
         total_budget_paise=5000000, # ₹50,000 cap
         category_allocations={cat_food.id: 2500000} if cat_food else {}
     )

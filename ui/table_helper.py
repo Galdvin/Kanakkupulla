@@ -9,137 +9,147 @@ from PySide6.QtCore import Qt
 
 # Standard Column Width Presets for all application views
 EXPENSES_DAILY_WIDTHS = {
-    0: 55,   # ID
-    1: 100,  # Date
-    2: 180,  # Title (Stretch)
-    3: 140,  # Category
-    4: 130,  # Paid By
-    5: 130,  # Expense For
-    6: 170,  # Account / Mode
-    7: 100,  # Attachments
-    8: 125,  # Amount
+    0: 65,   # ID
+    1: 130,  # Date (dd-MM-yyyy fits comfortably with zero truncation)
+    2: 190,  # Title (Stretch)
+    3: 150,  # Category
+    4: 140,  # Paid By
+    5: 140,  # Expense For
+    6: 180,  # Account / Mode
+    7: 115,  # Attachments
+    8: 140,  # Amount (₹)
 }
 
 EXPENSES_OCCASIONAL_WIDTHS = {
-    0: 55,   # ID
-    1: 100,  # Date
-    2: 180,  # Title (Stretch)
-    3: 150,  # Event / Occasion
-    4: 135,  # Category
-    5: 125,  # Paid By
-    6: 125,  # Expense For
-    7: 165,  # Account / Mode
-    8: 100,  # Attachments
-    9: 125,  # Amount
+    0: 65,   # ID
+    1: 130,  # Date
+    2: 190,  # Title (Stretch)
+    3: 160,  # Event / Occasion
+    4: 145,  # Category
+    5: 135,  # Paid By
+    6: 135,  # Expense For
+    7: 175,  # Account / Mode
+    8: 115,  # Attachments
+    9: 140,  # Amount (₹)
 }
 
 INCOME_WIDTHS = {
-    0: 55,   # ID
-    1: 100,  # Date
-    2: 180,  # Source / Title (Stretch)
-    3: 130,  # Received By
-    4: 160,  # Credited Account
-    5: 130,  # Payment Mode
-    6: 120,  # Ref No
-    7: 125,  # Amount
+    0: 65,   # ID
+    1: 130,  # Date
+    2: 190,  # Source / Title (Stretch)
+    3: 140,  # Received By
+    4: 170,  # Credited Account
+    5: 140,  # Payment Mode
+    6: 130,  # Ref No
+    7: 140,  # Amount (₹)
 }
 
 ACCOUNTS_WIDTHS = {
-    0: 55,   # ID
-    1: 190,  # Account Name (Stretch)
-    2: 140,  # Account Type
-    3: 160,  # Institution
-    4: 135,  # Opening Balance
-    5: 145,  # Current Balance
+    0: 65,   # ID
+    1: 200,  # Account Name (Stretch)
+    2: 150,  # Account Type
+    3: 170,  # Institution
+    4: 145,  # Opening Balance
+    5: 155,  # Current Balance
 }
 
 LEDGER_WIDTHS = {
-    0: 70,   # Entry ID
-    1: 70,   # Txn ID
-    2: 100,  # Date
-    3: 160,  # Account
-    4: 200,  # Description (Stretch)
-    5: 125,  # Debit (₹)
-    6: 125,  # Credit (₹)
+    0: 85,   # Entry ID
+    1: 85,   # Txn ID
+    2: 130,  # Date
+    3: 220,  # Account
+    4: 220,  # Description (Stretch)
+    5: 160,  # Debit (₹)
+    6: 160,  # Credit (₹)
+}
+
+PASSBOOK_WIDTHS = {
+    0: 85,   # Txn ID
+    1: 130,  # Date
+    2: 180,  # Account
+    3: 220,  # Description (Stretch)
+    4: 160,  # Category / Head
+    5: 180,  # Debits / Money Out (₹)
+    6: 180,  # Credits / Money In (₹)
 }
 
 SUBSCRIPTION_WIDTHS = {
-    0: 180,  # Subscription (Stretch)
-    1: 110,  # Frequency
-    2: 120,  # Billed Amount
-    3: 120,  # Monthly Cost
-    4: 120,  # Annual Cost
-    5: 115,  # Next Renewal
-    6: 95,   # Status
+    0: 190,  # Subscription (Stretch)
+    1: 120,  # Frequency
+    2: 130,  # Billed Amount
+    3: 130,  # Monthly Cost
+    4: 130,  # Annual Cost
+    5: 130,  # Next Renewal
+    6: 100,  # Status
 }
 
 INVESTMENTS_WIDTHS = {
-    0: 180,  # Asset Name (Stretch)
-    1: 110,  # Type
-    2: 110,  # Units / Quantity
-    3: 120,  # Avg Buy Price
-    4: 120,  # Current Price
-    5: 130,  # Invested Amount
-    6: 130,  # Current Value
-    7: 130,  # Unrealized P&L
+    0: 190,  # Asset Name (Stretch)
+    1: 120,  # Type
+    2: 120,  # Units / Quantity
+    3: 130,  # Avg Buy Price
+    4: 130,  # Current Price
+    5: 140,  # Invested Amount
+    6: 140,  # Current Value
+    7: 140,  # Unrealized P&L
 }
 
 RECURRING_WIDTHS = {
-    0: 180,  # Rule Name (Stretch)
-    1: 95,   # Type
-    2: 105,  # Frequency
-    3: 115,  # Next Due Date
-    4: 125,  # Amount (₹)
-    5: 135,  # Category
-    6: 145,  # Account
-    7: 95,   # Status
+    0: 190,  # Rule Name (Stretch)
+    1: 105,  # Type
+    2: 115,  # Frequency
+    3: 130,  # Next Due Date
+    4: 135,  # Amount (₹)
+    5: 145,  # Category
+    6: 155,  # Account
+    7: 105,  # Status
 }
 
 PLANNING_WIDTHS = {
-    0: 110,  # Month
-    1: 125,  # Projected Inflow
-    2: 125,  # Fixed Obligations
-    3: 125,  # Variable Expenses
-    4: 125,  # Total Outflow
-    5: 140,  # Net Surplus / Savings
-    6: 155,  # Projected Bank Balance
-    7: 105,  # Savings Rate
+    0: 120,  # Month
+    1: 135,  # Projected Inflow
+    2: 135,  # Fixed Obligations
+    3: 135,  # Variable Expenses
+    4: 135,  # Total Outflow
+    5: 150,  # Net Surplus / Savings
+    6: 165,  # Projected Bank Balance
+    7: 115,  # Savings Rate
 }
 
 USERS_WIDTHS = {
-    0: 55,   # ID
-    1: 180,  # Name (Stretch)
-    2: 130,  # Username
-    3: 110,  # Role
-    4: 100,  # Status
-    5: 115,  # Date Added
+    0: 65,   # ID
+    1: 190,  # Name (Stretch)
+    2: 140,  # Username
+    3: 120,  # Role
+    4: 110,  # Status
+    5: 130,  # Date Added
 }
 
 BACKUP_WIDTHS = {
-    0: 240,  # Filename (Stretch)
-    1: 165,  # Created At
-    2: 100,  # Size
-    3: 110,  # Type
+    0: 260,  # Filename (Stretch)
+    1: 175,  # Created At
+    2: 110,  # Size
+    3: 120,  # Type
 }
 
 BUDGET_CATEGORY_WIDTHS = {
-    0: 220,  # Category (Stretch)
-    1: 140,  # Allocated (₹)
+    0: 240,  # Category (Stretch)
+    1: 150,  # Allocated (₹)
 }
 
 REPORTS_CAT_WIDTHS = {
-    0: 180,  # Category (Stretch)
-    1: 85,   # Count
-    2: 125,  # Total (₹)
-    3: 85,   # Share
+    0: 200,  # Category (Stretch)
+    1: 95,   # Count
+    2: 140,  # Total (₹)
+    3: 95,   # Share
 }
 
 REPORTS_MEMBER_WIDTHS = {
-    0: 160,  # Member (Stretch)
-    1: 110,  # Role
-    2: 125,  # Paid (₹)
-    3: 125,  # Benefited (₹)
-    4: 125,  # Net (₹)
+    0: 180,  # Member (Stretch)
+    1: 120,  # Role
+    2: 140,  # Paid (₹)
+    3: 140,  # Benefited (₹)
+    4: 140,  # Net (₹)
 }
 
 
@@ -147,9 +157,9 @@ def configure_fintech_table(
     table: QTableWidget,
     stretch_col: Optional[int] = None,
     col_widths: Optional[Dict[int, int]] = None,
-    min_col_width: int = 65,
+    min_col_width: int = 75,
     row_height: int = 38,
-    header_height: int = 40,
+    header_height: int = 42,
     alternating_rows: bool = True
 ) -> None:
     """
@@ -159,7 +169,7 @@ def configure_fintech_table(
     - Sets minimum column sizes to prevent title merging.
     - Sets generous default column widths.
     - Allows designated columns (e.g., Title/Description) to stretch flexibly.
-    - Sets modern 38-40px row heights.
+    - Sets modern 38-42px row heights.
     """
     table.setAlternatingRowColors(alternating_rows)
     table.setShowGrid(True)

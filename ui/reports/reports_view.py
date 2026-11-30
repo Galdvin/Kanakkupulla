@@ -15,6 +15,7 @@ from PySide6.QtCore import Qt, QDate
 from reports.reporting_service import ReportingService
 from core.family_service import FamilyService
 from ui.table_helper import configure_fintech_table, REPORTS_CAT_WIDTHS, REPORTS_MEMBER_WIDTHS
+from ui.widgets.datepicker import FintechDatePicker
 
 class ReportsView(QWidget):
     def __init__(self, parent=None):
@@ -76,18 +77,12 @@ class ReportsView(QWidget):
 
         # Dates
         filter_lay.addWidget(QLabel("From:"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setCalendarPopup(True)
         today = date.today()
-        self.start_date_edit.setDate(QDate(today.year, today.month, 1))
-        self.start_date_edit.setStyleSheet("background-color: #0f172a; color: #f8fafc; padding: 6px 10px; border-radius: 4px; border: 1px solid #334155;")
+        self.start_date_edit = FintechDatePicker(QDate(today.year, today.month, 1))
         filter_lay.addWidget(self.start_date_edit)
 
         filter_lay.addWidget(QLabel("To:"))
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setCalendarPopup(True)
-        self.end_date_edit.setDate(QDate(today.year, today.month, today.day))
-        self.end_date_edit.setStyleSheet("background-color: #0f172a; color: #f8fafc; padding: 6px 10px; border-radius: 4px; border: 1px solid #334155;")
+        self.end_date_edit = FintechDatePicker(QDate(today.year, today.month, today.day))
         filter_lay.addWidget(self.end_date_edit)
 
         # Member filter

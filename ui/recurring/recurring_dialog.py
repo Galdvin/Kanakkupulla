@@ -14,6 +14,7 @@ from core.account_service import AccountService
 from core.category_service import CategoryService
 from core.recurring_service import RecurringService
 from config.constants import TransactionType
+from ui.widgets.datepicker import FintechDatePicker
 
 FREQUENCIES = ["Daily", "Weekly", "Monthly", "Quarterly", "Yearly"]
 
@@ -108,18 +109,14 @@ class RecurringRuleDialog(QDialog):
         row4 = QHBoxLayout()
         v7 = QVBoxLayout()
         v7.addWidget(QLabel("Start Date (First Due Date) *"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setCalendarPopup(True)
         today = date.today()
-        self.start_date_edit.setDate(QDate(today.year, today.month, today.day))
+        self.start_date_edit = FintechDatePicker(QDate(today.year, today.month, today.day))
         v7.addWidget(self.start_date_edit)
         row4.addLayout(v7)
 
         v8 = QVBoxLayout()
         v8.addWidget(QLabel("End Date (Optional)"))
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setCalendarPopup(True)
-        self.end_date_edit.setDate(QDate(today.year + 1, today.month, today.day))
+        self.end_date_edit = FintechDatePicker(QDate(today.year + 1, today.month, today.day))
         v8.addWidget(self.end_date_edit)
         row4.addLayout(v8)
         layout.addLayout(row4)

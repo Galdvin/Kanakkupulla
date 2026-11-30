@@ -185,6 +185,131 @@ QComboBox QAbstractItemView::item:selected {
     font-weight: 600;
 }
 
+/* DateEdit & Calendar Popup (Fintech Luxury Design) */
+QDateEdit, QDateTimeEdit {
+    background-color: #0d1322;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 6px 12px;
+    color: #f8fafc;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 24px;
+}
+
+QDateEdit:focus, QDateTimeEdit:focus {
+    border: 1px solid #14b8a6;
+    background-color: #0b1120;
+}
+
+QDateEdit::drop-down, QDateTimeEdit::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 32px;
+    border-left: 1px solid #1e293b;
+    background-color: #0f172a;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
+}
+
+QDateEdit::drop-down:hover, QDateTimeEdit::drop-down:hover {
+    background-color: #1e293b;
+}
+
+QCalendarWidget {
+    background-color: #0b1120;
+    border: 1px solid #334155;
+    border-radius: 10px;
+}
+
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #1a2538, stop:1 #0f172a);
+    border-bottom: 1px solid #1e293b;
+    min-height: 40px;
+}
+
+QCalendarWidget QToolButton {
+    color: #f8fafc;
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 6px 10px;
+    margin: 2px 4px;
+}
+
+QCalendarWidget QToolButton:hover {
+    background-color: #1e293b;
+    color: #14b8a6;
+}
+
+QCalendarWidget QToolButton#qt_calendar_prevmonth {
+    qproperty-icon: none;
+    qproperty-text: "◀";
+}
+
+QCalendarWidget QToolButton#qt_calendar_nextmonth {
+    qproperty-icon: none;
+    qproperty-text: "▶";
+}
+
+QCalendarWidget QMenu {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px;
+}
+
+QCalendarWidget QMenu::item:selected {
+    background-color: #14b8a6;
+    color: #090d16;
+}
+
+QCalendarWidget QSpinBox {
+    background-color: #1e293b;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+QCalendarWidget QTableView {
+    background-color: #0b1120;
+    alternate-background-color: #0b1120;
+    color: #f8fafc;
+    selection-background-color: #14b8a6;
+    selection-color: #090d16;
+    font-size: 12px;
+    outline: none;
+    border: none;
+}
+
+QCalendarWidget QTableView:item:hover {
+    background-color: #1e293b;
+    border-radius: 4px;
+    color: #ffffff;
+}
+
+QCalendarWidget QTableView:item:selected {
+    background-color: #14b8a6;
+    color: #090d16;
+    font-weight: 800;
+    border-radius: 4px;
+}
+
+QCalendarWidget QHeaderView::section {
+    background-color: #0f172a;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    border: none;
+    padding: 6px 2px;
+}
+
 /* Tables & Table Headers (Fintech Luxury Design) */
 QTableWidget, QTableView {
     background-color: #090e1a;

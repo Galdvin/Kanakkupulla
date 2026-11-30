@@ -7,7 +7,7 @@ from datetime import date
 import calendar
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-    QComboBox, QDateEdit, QPushButton, QTableWidget, QTableWidgetItem,
+    QComboBox, QPushButton, QTableWidget, QTableWidgetItem,
     QHeaderView, QMessageBox, QFrame, QSpinBox, QWidget
 )
 from PySide6.QtCore import Qt, QDate
@@ -15,25 +15,28 @@ from core.category_service import CategoryService
 from core.family_service import FamilyService
 from core.budget_service import BudgetService
 from ui.table_helper import configure_fintech_table, BUDGET_CATEGORY_WIDTHS
+from ui.widgets.datepicker import FintechDatePicker
+
 
 class BudgetDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Create New Budget")
-        self.setFixedSize(600, 700)
+        self.resize(620, 720)
+        self.setMinimumSize(560, 640)
         self.setStyleSheet("""
-            QDialog { background-color: #0a0f1d; color: #f8fafc; }
+            QDialog { background-color: #0a0f1d; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 600; }
-            QLineEdit, QComboBox, QDateEdit, QSpinBox {
+            QLineEdit, QComboBox, QSpinBox {
                 background-color: #111827; border: 1px solid #334155;
                 border-radius: 8px; padding: 6px 12px; color: #f8fafc; font-size: 13px;
                 min-height: 24px;
             }
-            QLineEdit:focus, QComboBox:focus, QDateEdit:focus { border: 1px solid #14b8a6; background-color: #0d1322; }
+            QLineEdit:focus, QComboBox:focus { border: 1px solid #14b8a6; background-color: #0d1322; }
         """)
 
         layout = QVBoxLayout(self)
-        layout.setSpacing(12)
+        layout.setSpacing(14)
         layout.setContentsMargins(24, 20, 24, 20)
 
         # Header Title
@@ -55,11 +58,13 @@ class BudgetDialog(QDialog):
         layout.addWidget(QLabel("Budget Name *"))
         self.name_input = QLineEdit()
         self.name_input.setFixedHeight(38)
-        self.name_input.setPlaceholderText("e.g. March 2026 Household Budget")
+        self.name_input.setPlaceholderText("e.g. December 2026 Budget")
         layout.addWidget(self.name_input)
 
         # Member & Period Row
         row1 = QHBoxLayout()
+        row1.setSpacing(14)
+
         v1 = QVBoxLayout()
         v1.addWidget(QLabel("Budget Scope"))
         self.member_combo = QComboBox()
@@ -80,26 +85,22 @@ class BudgetDialog(QDialog):
         row1.addLayout(v2)
         layout.addLayout(row1)
 
-        # Dates Row
+        # Dates Row with Interactive Fintech DatePickers
         row2 = QHBoxLayout()
+        row2.setSpacing(14)
+
         v3 = QVBoxLayout()
-        v3.addWidget(QLabel("Start Date"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setFixedHeight(38)
-        self.start_date_edit.setCalendarPopup(True)
+        v3.addWidget(QLabel("Start Date (Click to pick date)"))
         today = date.today()
         first_of_month = date(today.year, today.month, 1)
-        self.start_date_edit.setDate(QDate(first_of_month.year, first_of_month.month, first_of_month.day))
+        self.start_date_edit = FintechDatePicker(QDate(first_of_month.year, first_of_month.month, first_of_month.day))
         v3.addWidget(self.start_date_edit)
         row2.addLayout(v3)
 
         v4 = QVBoxLayout()
-        v4.addWidget(QLabel("End Date"))
-        self.end_date_edit = QDateEdit()
-        self.end_date_edit.setFixedHeight(38)
-        self.end_date_edit.setCalendarPopup(True)
+        v4.addWidget(QLabel("End Date (Click to pick date)"))
         _, last_day = calendar.monthrange(today.year, today.month)
-        self.end_date_edit.setDate(QDate(today.year, today.month, last_day))
+        self.end_date_edit = FintechDatePicker(QDate(today.year, today.month, last_day))
         v4.addWidget(self.end_date_edit)
         row2.addLayout(v4)
         layout.addLayout(row2)
@@ -177,6 +178,52 @@ class BudgetDialog(QDialog):
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
         layout.addLayout(btn_layout)
+
+        # Initial default budget name
+        month_name = first_of_month.strftime("%B")
+        self.name_input.setText(f"{month_name} {today.year} Budget")
+
+        # Wire period synchronization
+        self.period_combo.currentTextChanged.connect(self.on_period_type_changed)
+        self.start_date_edit.dateChanged.connect(self.on_start_date_changed)
+
+    def on_period_type_changed(self, period: str):
+        today = date.today()
+        if period == "Monthly":
+            first_of_month = date(today.year, today.month, 1)
+            _, last_day = calendar.monthrange(today.year, today.month)
+            self.start_date_edit.setDate(QDate(first_of_month.year, first_of_month.month, first_of_month.day))
+            self.end_date_edit.setDate(QDate(today.year, today.month, last_day))
+            month_name = first_of_month.strftime("%B")
+            curr = self.name_input.text().strip()
+            if not curr or "Budget" in curr:
+                self.name_input.setText(f"{month_name} {today.year} Budget")
+        elif period == "Quarterly":
+            q = (today.month - 1) // 3 + 1
+            start_month = (q - 1) * 3 + 1
+            end_month = start_month + 2
+            _, last_day = calendar.monthrange(today.year, end_month)
+            self.start_date_edit.setDate(QDate(today.year, start_month, 1))
+            self.end_date_edit.setDate(QDate(today.year, end_month, last_day))
+            curr = self.name_input.text().strip()
+            if not curr or "Budget" in curr:
+                self.name_input.setText(f"Q{q} {today.year} Budget")
+        elif period == "Annual":
+            self.start_date_edit.setDate(QDate(today.year, 1, 1))
+            self.end_date_edit.setDate(QDate(today.year, 12, 31))
+            curr = self.name_input.text().strip()
+            if not curr or "Budget" in curr:
+                self.name_input.setText(f"{today.year} Annual Budget")
+
+    def on_start_date_changed(self, qdate: QDate):
+        if self.period_combo.currentText() == "Monthly":
+            _, last_day = calendar.monthrange(qdate.year(), qdate.month())
+            self.end_date_edit.setDate(QDate(qdate.year(), qdate.month(), last_day))
+            d = date(qdate.year(), qdate.month(), 1)
+            month_name = d.strftime("%b")
+            curr = self.name_input.text().strip()
+            if not curr or "Budget" in curr:
+                self.name_input.setText(f"{month_name} {qdate.year()} Budget")
 
     def populate_categories(self):
         categories = CategoryService.get_categories_by_type("Expense")

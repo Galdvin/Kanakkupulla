@@ -96,7 +96,7 @@ class InvestmentsView(QWidget):
         ])
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        inv_widths = {0: 180, 1: 120, 2: 120, 3: 130, 4: 130, 5: 120, 6: 110, 7: 90}
+        inv_widths = {0: 190, 1: 130, 2: 130, 3: 140, 4: 140, 5: 130, 6: 130, 7: 100}
         configure_fintech_table(self.table, stretch_col=0, col_widths=inv_widths)
         self.layout.addWidget(self.table)
 

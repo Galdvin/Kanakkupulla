@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt, QDate
 from PySide6.QtGui import QColor
 from core.income_service import IncomeService
 from core.family_service import FamilyService
+from ui.widgets.datepicker import FintechDatePicker
 from core.accounting_service import AccountService
 from core.financial_utils import format_inr, inr_to_paise, format_date
 from config.constants import DEFAULT_INCOME_SOURCES
@@ -54,11 +55,7 @@ class IncomeEntryDialog(QDialog):
 
         vbox_date = QVBoxLayout()
         vbox_date.addWidget(QLabel("Date Credited:"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate())
-        self.date_edit.setDisplayFormat("dd-MM-yyyy")
-        self.date_edit.setFixedHeight(38)
+        self.date_edit = FintechDatePicker()
         vbox_date.addWidget(self.date_edit)
         row1.addLayout(vbox_date)
         layout.addLayout(row1)

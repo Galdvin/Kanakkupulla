@@ -91,7 +91,7 @@ class RecurringView(QWidget):
         ])
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        rec_widths = {0: 180, 1: 95, 2: 105, 3: 115, 4: 125, 5: 135, 6: 145, 7: 95, 8: 90}
+        rec_widths = {0: 190, 1: 105, 2: 115, 3: 130, 4: 135, 5: 145, 6: 155, 7: 105, 8: 100}
         configure_fintech_table(self.table, stretch_col=0, col_widths=rec_widths)
         self.layout.addWidget(self.table)
 

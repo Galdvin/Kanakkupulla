@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, QDate
 from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.loan_service import LoanService
+from ui.widgets.datepicker import FintechDatePicker
 
 class LoanDialog(QDialog):
     def __init__(self, parent=None):
@@ -100,10 +101,8 @@ class LoanDialog(QDialog):
 
         v6 = QVBoxLayout()
         v6.addWidget(QLabel("Loan Start Date"))
-        self.start_date_edit = QDateEdit()
-        self.start_date_edit.setCalendarPopup(True)
         today = date.today()
-        self.start_date_edit.setDate(QDate(today.year, today.month, today.day))
+        self.start_date_edit = FintechDatePicker(QDate(today.year, today.month, today.day))
         v6.addWidget(self.start_date_edit)
         row3.addLayout(v6)
 
@@ -267,10 +266,8 @@ class LoanPaymentDialog(QDialog):
         row1 = QHBoxLayout()
         v1 = QVBoxLayout()
         v1.addWidget(QLabel("Payment Date"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
         today = date.today()
-        self.date_edit.setDate(QDate(today.year, today.month, today.day))
+        self.date_edit = FintechDatePicker(QDate(today.year, today.month, today.day))
         v1.addWidget(self.date_edit)
         row1.addLayout(v1)
 

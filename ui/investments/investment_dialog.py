@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QDate
 from core.family_service import FamilyService
 from core.investment_service import InvestmentService
+from ui.widgets.datepicker import FintechDatePicker
 
 ASSET_TYPES = [
     "Mutual Funds",
@@ -98,18 +99,14 @@ class InvestmentDialog(QDialog):
         row3 = QHBoxLayout()
         v5 = QVBoxLayout()
         v5.addWidget(QLabel("Investment Date *"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
         t = date.today()
-        self.date_edit.setDate(QDate(t.year, t.month, t.day))
+        self.date_edit = FintechDatePicker(QDate(t.year, t.month, t.day))
         v5.addWidget(self.date_edit)
         row3.addLayout(v5)
 
         v6 = QVBoxLayout()
         v6.addWidget(QLabel("Maturity Date (Optional)"))
-        self.mat_date_edit = QDateEdit()
-        self.mat_date_edit.setCalendarPopup(True)
-        self.mat_date_edit.setDate(QDate(t.year + 3, t.month, t.day))
+        self.mat_date_edit = FintechDatePicker(QDate(t.year + 3, t.month, t.day))
         v6.addWidget(self.mat_date_edit)
         row3.addLayout(v6)
         layout.addLayout(row3)

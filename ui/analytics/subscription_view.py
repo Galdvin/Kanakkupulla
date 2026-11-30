@@ -16,6 +16,7 @@ from core.user_service import UserService
 from core.financial_utils import format_inr, inr_to_paise, format_date
 from config.constants import RecurringFrequency
 from ui.table_helper import configure_fintech_table, SUBSCRIPTION_WIDTHS
+from ui.widgets.datepicker import FintechDatePicker
 
 class AddSubscriptionDialog(QDialog):
     def __init__(self, subscription=None, parent=None):
@@ -57,10 +58,7 @@ class AddSubscriptionDialog(QDialog):
         layout.addWidget(self.amt_input)
 
         layout.addWidget(QLabel("Next Renewal Date:"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate().addMonths(1))
-        self.date_edit.setDisplayFormat("dd-MM-yyyy")
+        self.date_edit = FintechDatePicker(QDate.currentDate().addMonths(1))
         layout.addWidget(self.date_edit)
 
         layout.addWidget(QLabel("Payment Account:"))

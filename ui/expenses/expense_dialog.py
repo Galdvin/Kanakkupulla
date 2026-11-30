@@ -2,9 +2,12 @@
 Quick Expense Entry and Full Expense Management Dialog
 """
 from datetime import date
+from typing import Optional
+from pathlib import Path
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
-    QComboBox, QPushButton, QDateEdit, QTextEdit, QMessageBox, QFrame
+    QComboBox, QPushButton, QDateEdit, QMessageBox, QFrame,
+    QScrollArea, QGridLayout, QWidget, QFileDialog
 )
 from PySide6.QtCore import Qt, QDate
 from core.expense_service import ExpenseService
@@ -14,8 +17,8 @@ from core.accounting_service import AccountService
 from core.attachment_service import AttachmentService
 from core.financial_utils import inr_to_paise
 from config.constants import ExpenseKind
-from pathlib import Path
-from PySide6.QtWidgets import QFileDialog
+from ui.widgets.datepicker import FintechDatePicker
+
 
 class ExpenseEntryDialog(QDialog):
     def __init__(self, expense_kind: str = ExpenseKind.DAILY.value, expense=None, parent=None):
@@ -23,142 +26,230 @@ class ExpenseEntryDialog(QDialog):
         self.expense_kind = expense_kind
         self.expense = expense
         self.is_edit = expense is not None
-        self.selected_attachment_path = None
+        self.selected_attachment_path: Optional[Path] = None
         action_word = "Edit" if self.is_edit else "Add"
         kind_name = "Occasional Expense" if expense_kind == ExpenseKind.OCCASIONAL.value else "Daily Expense"
         self.setWindowTitle(f"{action_word} {kind_name}")
-        self.resize(540, 680)
-        self.setMinimumSize(480, 580)
+        self.resize(660, 740)
+        self.setMinimumSize(580, 620)
+        self.setStyleSheet("""
+            QDialog {
+                background-color: #0b1120;
+                color: #f8fafc;
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            }
+            QLineEdit, QComboBox, QDateEdit {
+                background-color: #1e293b;
+                border: 1px solid #334155;
+                border-radius: 6px;
+                padding: 0px 12px;
+                color: #f8fafc;
+                font-size: 13px;
+            }
+            QLineEdit:focus, QComboBox:focus, QDateEdit:focus {
+                border: 1px solid #00d2aa;
+                background-color: #162032;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 24px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #1e293b;
+                color: #f8fafc;
+                selection-background-color: #00d2aa;
+                selection-color: #0b1120;
+                border: 1px solid #334155;
+            }
+        """)
+
         self.init_ui()
         if self.is_edit:
             self.populate_existing_data()
 
     def init_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 20, 24, 20)
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(20, 20, 20, 20)
+        main_layout.setSpacing(14)
 
-        # Title
-        layout.addWidget(QLabel("Title / Item:"))
+        # Header Title
+        top_bar = QVBoxLayout()
+        top_bar.setSpacing(4)
+        action_word = "Edit" if self.is_edit else "Add"
+        kind_name = "Occasional Expense" if self.expense_kind == ExpenseKind.OCCASIONAL.value else "Daily Expense"
+        header_lbl = QLabel(f"{action_word} {kind_name}")
+        header_lbl.setStyleSheet("font-size: 18px; font-weight: 700; color: #38bdf8;")
+        sub_lbl = QLabel("Record and categorize spending with automatic double-entry ledger reconciliation")
+        sub_lbl.setStyleSheet("font-size: 12px; color: #94a3b8;")
+        top_bar.addWidget(header_lbl)
+        top_bar.addWidget(sub_lbl)
+        main_layout.addLayout(top_bar)
+
+        # Scrollable form container so no compression occurs
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setFrameShape(QFrame.NoFrame)
+        scroll_area.setStyleSheet("QScrollArea { background-color: transparent; border: none; }")
+
+        form_card = QFrame()
+        form_card.setObjectName("formCard")
+        form_card.setStyleSheet("""
+            QFrame#formCard {
+                background-color: #111827;
+                border-radius: 10px;
+                border: 1px solid #1e293b;
+            }
+        """)
+        f_lay = QVBoxLayout(form_card)
+        f_lay.setContentsMargins(18, 18, 18, 18)
+        f_lay.setSpacing(14)
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(14)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+
+        def make_field_cell(label_text: str, widget: QWidget) -> QWidget:
+            cell = QWidget()
+            c_lay = QVBoxLayout(cell)
+            c_lay.setContentsMargins(0, 0, 0, 0)
+            c_lay.setSpacing(6)
+            lbl = QLabel(label_text)
+            lbl.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;")
+            widget.setFixedHeight(38)
+            c_lay.addWidget(lbl)
+            c_lay.addWidget(widget)
+            return cell
+
+        r = 0
+
+        # Title / Item (Full Width)
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText("e.g. Petrol, Groceries, Dinner, Clothes")
-        layout.addWidget(self.title_input)
+        grid.addWidget(make_field_cell("Title / Item *", self.title_input), r, 0, 1, 2)
+        r += 1
 
-        # Amount & Date row
-        row1 = QHBoxLayout()
-        vbox_amt = QVBoxLayout()
-        vbox_amt.addWidget(QLabel("Amount (₹):"))
+        # Amount & Date
         self.amount_input = QLineEdit()
         self.amount_input.setPlaceholderText("0.00")
-        vbox_amt.addWidget(self.amount_input)
-        row1.addLayout(vbox_amt)
+        grid.addWidget(make_field_cell("Amount (₹) *", self.amount_input), r, 0)
 
-        vbox_date = QVBoxLayout()
-        vbox_date.addWidget(QLabel("Date:"))
-        self.date_edit = QDateEdit()
-        self.date_edit.setCalendarPopup(True)
-        self.date_edit.setDate(QDate.currentDate())
-        self.date_edit.setDisplayFormat("dd-MM-yyyy")
-        vbox_date.addWidget(self.date_edit)
-        row1.addLayout(vbox_date)
-        layout.addLayout(row1)
+        self.date_edit = FintechDatePicker()
+        grid.addWidget(make_field_cell("Date *", self.date_edit), r, 1)
+        r += 1
 
-        # If occasional expense, show Event / Project Name
+        # Event / Project (If occasional)
         if self.expense_kind == ExpenseKind.OCCASIONAL.value:
-            layout.addWidget(QLabel("Event / Project / Occasion:"))
             self.event_input = QLineEdit()
             self.event_input.setPlaceholderText("e.g. Diwali 2026, Home Renovation, Goa Trip")
-            layout.addWidget(self.event_input)
+            grid.addWidget(make_field_cell("Event / Project / Occasion", self.event_input), r, 0, 1, 2)
+            r += 1
         else:
             self.event_input = None
 
-        # Category & Subcategory row
-        row2 = QHBoxLayout()
-        vbox_cat = QVBoxLayout()
-        vbox_cat.addWidget(QLabel("Category:"))
+        # Category & Subcategory
         self.category_combo = QComboBox()
         self.category_combo.currentIndexChanged.connect(self.on_category_changed)
-        vbox_cat.addWidget(self.category_combo)
-        row2.addLayout(vbox_cat)
+        grid.addWidget(make_field_cell("Category *", self.category_combo), r, 0)
 
-        vbox_subcat = QVBoxLayout()
-        vbox_subcat.addWidget(QLabel("Subcategory:"))
         self.subcategory_combo = QComboBox()
-        vbox_subcat.addWidget(self.subcategory_combo)
-        row2.addLayout(vbox_subcat)
-        layout.addLayout(row2)
+        grid.addWidget(make_field_cell("Subcategory", self.subcategory_combo), r, 1)
+        r += 1
 
-        # Account & Payment Method row
-        row3 = QHBoxLayout()
-        vbox_acc = QVBoxLayout()
-        vbox_acc.addWidget(QLabel("Paid From Account:"))
+        # Paid From Account & Payment Method
         self.account_combo = QComboBox()
-        vbox_acc.addWidget(self.account_combo)
-        row3.addLayout(vbox_acc)
+        grid.addWidget(make_field_cell("Paid From Account *", self.account_combo), r, 0)
 
-        vbox_pm = QVBoxLayout()
-        vbox_pm.addWidget(QLabel("Payment Method:"))
         self.pm_combo = QComboBox()
         self.pm_combo.addItems(["Cash", "UPI", "Debit Card", "Credit Card", "Net Banking", "Wallet", "Other"])
-        vbox_pm.addWidget(self.pm_combo)
-        row3.addLayout(vbox_pm)
-        layout.addLayout(row3)
+        grid.addWidget(make_field_cell("Payment Method *", self.pm_combo), r, 1)
+        r += 1
 
-        # Paid By & Expense For (Beneficiary) row - Crucial Multi-User attribution
-        row4 = QHBoxLayout()
-        vbox_pb = QVBoxLayout()
-        vbox_pb.addWidget(QLabel("Paid By (Family Member):"))
+        # Paid By & Expense For (Beneficiary)
         self.paid_by_combo = QComboBox()
-        vbox_pb.addWidget(self.paid_by_combo)
-        row4.addLayout(vbox_pb)
+        grid.addWidget(make_field_cell("Paid By (Family Member) *", self.paid_by_combo), r, 0)
 
-        vbox_ef = QVBoxLayout()
-        vbox_ef.addWidget(QLabel("Expense For (Beneficiary):"))
         self.expense_for_combo = QComboBox()
-        vbox_ef.addWidget(self.expense_for_combo)
-        row4.addLayout(vbox_ef)
-        layout.addLayout(row4)
+        grid.addWidget(make_field_cell("Expense For (Beneficiary) *", self.expense_for_combo), r, 1)
+        r += 1
 
         # Merchant & Reference
-        row5 = QHBoxLayout()
-        vbox_merch = QVBoxLayout()
-        vbox_merch.addWidget(QLabel("Merchant / Shop:"))
         self.merch_input = QLineEdit()
-        self.merch_input.setPlaceholderText("Optional shop name")
-        vbox_merch.addWidget(self.merch_input)
-        row5.addLayout(vbox_merch)
+        self.merch_input.setPlaceholderText("Optional shop or vendor name")
+        grid.addWidget(make_field_cell("Merchant / Shop", self.merch_input), r, 0)
 
-        vbox_ref = QVBoxLayout()
-        vbox_ref.addWidget(QLabel("Ref / UPI No:"))
         self.ref_input = QLineEdit()
-        self.ref_input.setPlaceholderText("Optional transaction ID")
-        vbox_ref.addWidget(self.ref_input)
-        row5.addLayout(vbox_ref)
-        layout.addLayout(row5)
+        self.ref_input.setPlaceholderText("Optional transaction ID / UPI ref")
+        grid.addWidget(make_field_cell("Ref / UPI No", self.ref_input), r, 1)
+        r += 1
 
         # Notes / Remarks (Optional)
-        layout.addWidget(QLabel("Notes / Remarks (Optional):"))
         self.notes_input = QLineEdit()
         self.notes_input.setPlaceholderText("Optional notes or description")
-        layout.addWidget(self.notes_input)
+        grid.addWidget(make_field_cell("Notes / Remarks (Optional)", self.notes_input), r, 0, 1, 2)
+        r += 1
 
         # Bill Image / Attachment Section
-        attach_box = QHBoxLayout()
+        attach_card = QFrame()
+        attach_card.setFixedHeight(44)
+        attach_card.setStyleSheet("background-color: #0f172a; border: 1px solid #334155; border-radius: 6px;")
+        a_lay = QHBoxLayout(attach_card)
+        a_lay.setContentsMargins(12, 0, 12, 0)
         self.attach_lbl = QLabel("No bill attached")
-        self.attach_lbl.setStyleSheet("color: #64748b; font-size: 11px;")
-        attach_box.addWidget(self.attach_lbl)
-        attach_box.addStretch()
+        self.attach_lbl.setStyleSheet("color: #94a3b8; font-size: 12px;")
+        a_lay.addWidget(self.attach_lbl)
+        a_lay.addStretch()
         attach_btn = QPushButton("📎 Attach Bill Photo")
+        attach_btn.setFixedHeight(30)
+        attach_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #334155; color: #f8fafc; border-radius: 5px;
+                padding: 0 12px; font-size: 12px; font-weight: 600; border: none;
+            }
+            QPushButton:hover { background-color: #475569; }
+        """)
         attach_btn.clicked.connect(self.browse_attachment)
-        attach_box.addWidget(attach_btn)
-        layout.addLayout(attach_box)
+        a_lay.addWidget(attach_btn)
+        grid.addWidget(make_field_cell("Receipt / Document Attachment", attach_card), r, 0, 1, 2)
 
-        layout.addSpacing(10)
-        self.save_btn = QPushButton("Save Expense")
-        self.save_btn.setProperty("class", "PrimaryBtn")
-        self.save_btn.setFixedHeight(38)
+        f_lay.addLayout(grid)
+        f_lay.addStretch(1)
+
+        scroll_area.setWidget(form_card)
+        main_layout.addWidget(scroll_area, stretch=1)
+
+        # Bottom Pinned Buttons
+        btn_box = QHBoxLayout()
+        btn_box.setSpacing(12)
+        btn_box.setContentsMargins(0, 6, 0, 0)
+
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setFixedHeight(40)
+        cancel_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #334155; color: #f8fafc; font-weight: 600;
+                padding: 0 20px; border-radius: 6px; border: none; font-size: 13px;
+            }
+            QPushButton:hover { background-color: #475569; }
+        """)
+        cancel_btn.clicked.connect(self.reject)
+
+        self.save_btn = QPushButton("Save Expense" if not self.is_edit else "Update Expense")
+        self.save_btn.setFixedHeight(40)
+        self.save_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #00d2aa; color: #0b1120; font-weight: 700;
+                padding: 0 24px; border-radius: 6px; border: none; font-size: 13px;
+            }
+            QPushButton:hover { background-color: #20e3b2; }
+        """)
         self.save_btn.clicked.connect(self.save)
-        layout.addWidget(self.save_btn)
+
+        btn_box.addStretch()
+        btn_box.addWidget(cancel_btn)
+        btn_box.addWidget(self.save_btn)
+        main_layout.addLayout(btn_box)
 
         self.load_dropdown_data()
 
