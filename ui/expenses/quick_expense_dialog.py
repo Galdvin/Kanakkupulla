@@ -62,6 +62,8 @@ class QuickExpenseDialog(QDialog):
         lbl.setFixedHeight(18)
         lbl.setStyleSheet(FIELD_LABEL_STYLE)
         combo.setFixedHeight(38)
+        combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(12)
         c_lay.addWidget(lbl)
         c_lay.addWidget(combo)
 
@@ -309,24 +311,31 @@ class QuickExpenseDialog(QDialog):
         row6.addWidget(col_payer, stretch=1)
 
         col_pm = QWidget()
+        col_pm.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         col_pm_lay = QVBoxLayout(col_pm)
         col_pm_lay.setContentsMargins(0, 0, 0, 0)
-        col_pm_lay.setSpacing(4)
+        col_pm_lay.setSpacing(6)
         col_pm_lay.setAlignment(Qt.AlignTop)
         pm_lbl = QLabel("Payment Method")
+        pm_lbl.setFixedHeight(18)
         pm_lbl.setStyleSheet(FIELD_LABEL_STYLE)
         col_pm_lay.addWidget(pm_lbl)
         self.pm_combo = QComboBox()
         self.pm_combo.setCursor(Qt.PointingHandCursor)
         self.pm_combo.setFixedHeight(38)
+        self.pm_combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.pm_combo.setMinimumContentsLength(12)
         self.pm_combo.addItems(["Cash", "UPI", "Debit Card", "Credit Card", "Net Banking", "Wallet", "Other"])
         col_pm_lay.addWidget(self.pm_combo)
         row6.addWidget(col_pm, stretch=1)
 
         root_layout.addLayout(row6)
+        root_layout.addStretch(1)
 
-        # Save Button
-        root_layout.addSpacing(4)
+        scroll.setWidget(form_body)
+        outer_layout.addWidget(scroll, stretch=1)
+
+        # Save Button (Pinned bottom)
         save_btn = QPushButton("Save Instantly (Enter)")
         save_btn.setFixedHeight(44)
         save_btn.setCursor(Qt.PointingHandCursor)
@@ -350,7 +359,7 @@ class QuickExpenseDialog(QDialog):
         self.custom_cat_input.returnPressed.connect(self.save)
         self.custom_acc_input.returnPressed.connect(self.save)
         self.custom_payer_input.returnPressed.connect(self.save)
-        root_layout.addWidget(save_btn)
+        outer_layout.addWidget(save_btn)
 
         # Initial state for event input
         self.on_kind_changed(self.kind_combo.currentIndex())

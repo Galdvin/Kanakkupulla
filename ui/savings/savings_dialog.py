@@ -89,8 +89,7 @@ class SavingsGoalDialog(QDialog):
         
         lbl_date = QLabel("Target Date *")
         grid_row.addWidget(lbl_date, 0, 0)
-        t = date.today()
-        self.target_date_edit = FintechDatePicker(QDate(t.year + 1, t.month, t.day))
+        self.target_date_edit = FintechDatePicker(QDate.currentDate().addYears(1))
         grid_row.addWidget(self.target_date_edit, 1, 0)
 
         lbl_priority = QLabel("Priority")

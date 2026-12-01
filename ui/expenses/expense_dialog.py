@@ -7,7 +7,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
     QComboBox, QPushButton, QDateEdit, QMessageBox, QFrame,
-    QScrollArea, QGridLayout, QWidget, QFileDialog, QCheckBox
+    QScrollArea, QGridLayout, QWidget, QFileDialog, QCheckBox, QSizePolicy
 )
 from PySide6.QtCore import Qt, QDate
 from core.expense_service import ExpenseService
@@ -69,26 +69,30 @@ class ExpenseEntryDialog(QDialog):
 
     def _build_combo_with_other(self, label_text: str, combo: QComboBox, placeholder: str):
         cell = QWidget()
+        cell.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         c_lay = QVBoxLayout(cell)
         c_lay.setContentsMargins(0, 0, 0, 0)
-        c_lay.setSpacing(4)
+        c_lay.setSpacing(6)
         c_lay.setAlignment(Qt.AlignTop)
 
         lbl = QLabel(label_text)
+        lbl.setFixedHeight(16)
         lbl.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;")
         combo.setFixedHeight(38)
         c_lay.addWidget(lbl)
         c_lay.addWidget(combo)
 
-        # Custom expandable frame
+        # Custom expandable frame with fixed vertical space so controls never compress or overlap
         custom_frame = QWidget()
+        custom_frame.setFixedHeight(74)
+        custom_frame.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         cf_lay = QVBoxLayout(custom_frame)
-        cf_lay.setContentsMargins(0, 4, 0, 0)
-        cf_lay.setSpacing(4)
+        cf_lay.setContentsMargins(0, 6, 0, 2)
+        cf_lay.setSpacing(6)
 
         line_edit = QLineEdit()
         line_edit.setPlaceholderText(placeholder)
-        line_edit.setFixedHeight(34)
+        line_edit.setFixedHeight(36)
         line_edit.setStyleSheet("""
             QLineEdit {
                 background-color: #0f172a;
@@ -104,8 +108,9 @@ class ExpenseEntryDialog(QDialog):
             }
         """)
 
-        master_cb = QCheckBox("Add to Master list (permanent in dropdown)")
+        master_cb = QCheckBox("Add to Master list (dropdown)")
         master_cb.setChecked(True)
+        master_cb.setFixedHeight(22)
         master_cb.setCursor(Qt.PointingHandCursor)
         master_cb.setStyleSheet("""
             QCheckBox {
@@ -117,10 +122,10 @@ class ExpenseEntryDialog(QDialog):
 
         def on_cb_toggled(checked):
             if checked:
-                master_cb.setText("Add to Master list (permanent in dropdown)")
+                master_cb.setText("Add to Master list (dropdown)")
                 master_cb.setStyleSheet("QCheckBox { color: #2dd4bf; font-size: 11px; font-weight: 600; }")
             else:
-                master_cb.setText("Just an entry (one-off, won't save to dropdown)")
+                master_cb.setText("Just an entry (one-off only)")
                 master_cb.setStyleSheet("QCheckBox { color: #94a3b8; font-size: 11px; font-weight: 600; }")
 
         master_cb.toggled.connect(on_cb_toggled)
@@ -135,7 +140,7 @@ class ExpenseEntryDialog(QDialog):
             custom_frame.setVisible(is_other)
             if is_other:
                 line_edit.setFocus()
-            self.adjustSize()
+            cell.updateGeometry()
 
         combo.currentIndexChanged.connect(on_combo_changed)
         return cell, line_edit, master_cb, custom_frame
@@ -188,7 +193,9 @@ class ExpenseEntryDialog(QDialog):
             c_lay = QVBoxLayout(cell)
             c_lay.setContentsMargins(0, 0, 0, 0)
             c_lay.setSpacing(6)
+            c_lay.setAlignment(Qt.AlignTop)
             lbl = QLabel(label_text)
+            lbl.setFixedHeight(16)
             lbl.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;")
             widget.setFixedHeight(38)
             c_lay.addWidget(lbl)
