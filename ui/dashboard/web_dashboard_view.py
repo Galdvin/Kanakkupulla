@@ -5,6 +5,7 @@ Communicates via bidirectional QWebChannel & runJavaScript bridge.
 """
 import os
 import json
+import calendar
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Optional, Dict, Any, List
@@ -17,6 +18,7 @@ from PySide6.QtWebChannel import QWebChannel
 
 from analytics.expense_analysis import AnalyticsService
 from analytics.forecasting import ForecastingEngine
+from core.events import AppEvents
 from core.family_service import FamilyService
 from core.financial_utils import format_inr, format_date
 
@@ -38,7 +40,12 @@ class WebDashboardView(QWidget):
         super().__init__(parent)
         self.current_member_id: Optional[int] = None
         self.current_period: str = "This Month"
+        self._page_loaded: bool = False
         self.init_ui()
+        AppEvents.accounts_changed.connect(self.refresh_data)
+        AppEvents.transactions_changed.connect(self.refresh_data)
+        AppEvents.members_changed.connect(self.refresh_data)
+        AppEvents.data_changed.connect(self.refresh_data)
 
     def init_ui(self):
         layout = QVBoxLayout(self)
@@ -54,14 +61,11 @@ class WebDashboardView(QWidget):
         settings.setAttribute(QWebEngineSettings.JavascriptEnabled, True)
         settings.setAttribute(QWebEngineSettings.ScrollAnimatorEnabled, True)
 
-        # Set up QWebChannel
+        # Set up QWebChannel (HTML side uses native qt.webChannelTransport protocol)
         self.channel = QWebChannel(self)
         self.bridge = DashboardBridge(self)
         self.channel.registerObject("pyBridge", self.bridge)
         self.web_view.page().setWebChannel(self.channel)
-
-        # Inject qwebchannel.js initialization
-        qwebchannel_js_path = ":/qtwebchannel/qwebchannel.js"
 
         # Load local HTML file
         html_path = Path(__file__).parent / "web_dashboard.html"
@@ -71,23 +75,16 @@ class WebDashboardView(QWidget):
         layout.addWidget(self.web_view)
 
     def on_load_finished(self, ok: bool):
+        self._page_loaded = bool(ok)
         if ok:
-            # Inject QWebChannel bridge initialization script into page
-            setup_script = """
-            if (typeof QWebChannel !== 'undefined') {
-                new QWebChannel(qt.webChannelTransport, function(channel) {
-                    window.pyBridge = channel.objects.pyBridge;
-                });
-            }
-            """
-            self.web_view.page().runJavaScript(setup_script)
             self.refresh_data()
 
     def get_date_range(self) -> tuple[date, date]:
         period = self.current_period
         today = date.today()
         if period == "This Month":
-            return date(today.year, today.month, 1), today
+            last_day = calendar.monthrange(today.year, today.month)[1]
+            return date(today.year, today.month, 1), date(today.year, today.month, last_day)
         elif period == "Last Month":
             first_this_month = date(today.year, today.month, 1)
             last_month_end = first_this_month - timedelta(days=1)
@@ -97,9 +94,9 @@ class WebDashboardView(QWidget):
         elif period == "Last 6 Months":
             return today - timedelta(days=180), today
         elif period == "This Year":
-            return date(today.year, 1, 1), today
+            return date(today.year, 1, 1), date(today.year, 12, 31)
         else:
-            return date(2000, 1, 1), today
+            return date(2000, 1, 1), date(2099, 12, 31)
 
     def apply_filter(self, member_id: Optional[int], period: str):
         self.current_member_id = member_id
@@ -110,6 +107,8 @@ class WebDashboardView(QWidget):
         self.refresh_data()
 
     def refresh_data(self):
+        if not self._page_loaded:
+            return
         start_date, end_date = self.get_date_range()
         selected_member_id = self.current_member_id
 
@@ -166,6 +165,8 @@ class WebDashboardView(QWidget):
         ]
 
         payload = {
+            "selected_member_id": "" if selected_member_id is None else str(selected_member_id),
+            "selected_period": self.current_period,
             "members": members,
             "total_income_paise": metrics["total_income_paise"],
             "total_expense_paise": metrics["total_expense_paise"],

@@ -59,6 +59,11 @@ class InvestmentService:
             db.commit()
             db.refresh(inv)
             db.expunge(inv)
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Investment added successfully", inv
         except Exception as e:
             db.rollback()
@@ -83,6 +88,11 @@ class InvestmentService:
             inv.current_value_paise = new_value_paise
             inv.last_valuation_date = date.today()
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Valuation updated successfully"
         except Exception as e:
             db.rollback()
@@ -102,6 +112,11 @@ class InvestmentService:
                 return False, "Investment not found"
             db.delete(inv)
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Investment deleted successfully"
         except Exception as e:
             db.rollback()

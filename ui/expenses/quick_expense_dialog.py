@@ -6,7 +6,8 @@ clean 2-column cell display, and instant category + account assignment.
 from datetime import date
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, 
-    QComboBox, QPushButton, QMessageBox, QWidget, QFrame, QCheckBox
+    QComboBox, QPushButton, QMessageBox, QWidget, QFrame, QCheckBox,
+    QScrollArea, QSizePolicy
 )
 from PySide6.QtCore import Qt
 from core.expense_service import ExpenseService
@@ -44,33 +45,37 @@ class QuickExpenseDialog(QDialog):
         self.expense_kind = expense_kind
         is_occasional = (self.expense_kind == ExpenseKind.OCCASIONAL.value)
         self.setWindowTitle(f"⚡ Quick Expense Entry - {'Occasional / Other' if is_occasional else 'Daily'}")
-        self.resize(560, 600)
-        self.setMinimumSize(520, 540)
+        self.resize(620, 640)
+        self.setMinimumSize(580, 560)
         self.setStyleSheet(INPUT_STYLE)
         self.init_ui()
 
     def _build_combo_with_other(self, label_text: str, combo: QComboBox, placeholder: str):
         cell = QWidget()
+        cell.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
         c_lay = QVBoxLayout(cell)
         c_lay.setContentsMargins(0, 0, 0, 0)
-        c_lay.setSpacing(4)
+        c_lay.setSpacing(6)
         c_lay.setAlignment(Qt.AlignTop)
 
         lbl = QLabel(label_text)
+        lbl.setFixedHeight(18)
         lbl.setStyleSheet(FIELD_LABEL_STYLE)
         combo.setFixedHeight(38)
         c_lay.addWidget(lbl)
         c_lay.addWidget(combo)
 
-        # Custom expandable frame
+        # Custom expandable frame with fixed vertical space so it never crushes or overlaps
         custom_frame = QWidget()
+        custom_frame.setFixedHeight(74)
+        custom_frame.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         cf_lay = QVBoxLayout(custom_frame)
-        cf_lay.setContentsMargins(0, 4, 0, 0)
-        cf_lay.setSpacing(4)
+        cf_lay.setContentsMargins(0, 6, 0, 2)
+        cf_lay.setSpacing(6)
 
         line_edit = QLineEdit()
         line_edit.setPlaceholderText(placeholder)
-        line_edit.setFixedHeight(34)
+        line_edit.setFixedHeight(36)
         line_edit.setStyleSheet("""
             QLineEdit {
                 background-color: #0f172a;
@@ -86,8 +91,9 @@ class QuickExpenseDialog(QDialog):
             }
         """)
 
-        master_cb = QCheckBox("Add to Master list (permanent in dropdown)")
+        master_cb = QCheckBox("Add to Master list (dropdown)")
         master_cb.setChecked(True)
+        master_cb.setFixedHeight(22)
         master_cb.setCursor(Qt.PointingHandCursor)
         master_cb.setStyleSheet("""
             QCheckBox {
@@ -99,10 +105,10 @@ class QuickExpenseDialog(QDialog):
 
         def on_cb_toggled(checked):
             if checked:
-                master_cb.setText("Add to Master list (permanent in dropdown)")
+                master_cb.setText("Add to Master list (dropdown)")
                 master_cb.setStyleSheet("QCheckBox { color: #2dd4bf; font-size: 11px; font-weight: 600; }")
             else:
-                master_cb.setText("Just an entry (one-off, won't save to dropdown)")
+                master_cb.setText("Just an entry (one-off only)")
                 master_cb.setStyleSheet("QCheckBox { color: #94a3b8; font-size: 11px; font-weight: 600; }")
 
         master_cb.toggled.connect(on_cb_toggled)
@@ -117,20 +123,21 @@ class QuickExpenseDialog(QDialog):
             custom_frame.setVisible(is_other)
             if is_other:
                 line_edit.setFocus()
-            self.adjustSize()
+                if self.height() < 710:
+                    self.resize(self.width(), 710)
 
         combo.currentIndexChanged.connect(on_combo_changed)
         return cell, line_edit, master_cb, custom_frame
 
     def init_ui(self):
-        root_layout = QVBoxLayout(self)
-        root_layout.setSpacing(12)
-        root_layout.setContentsMargins(24, 20, 24, 20)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
+        outer_layout.setSpacing(12)
 
-        # Header
+        # Header (Pinned top)
         header_wrap = QWidget()
         header_layout = QVBoxLayout(header_wrap)
-        header_layout.setContentsMargins(0, 0, 0, 2)
+        header_layout.setContentsMargins(4, 0, 4, 2)
         header_layout.setSpacing(2)
 
         header_title = QLabel("⚡ Quick Expense Entry")
@@ -140,7 +147,19 @@ class QuickExpenseDialog(QDialog):
         header_sub = QLabel("Record everyday out-of-pocket or occasional expenses in seconds")
         header_sub.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
         header_layout.addWidget(header_sub)
-        root_layout.addWidget(header_wrap)
+        outer_layout.addWidget(header_wrap)
+
+        # Scrollable form body so expanding custom boxes NEVER crush or overlap rows
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setStyleSheet("QScrollArea { background-color: transparent; border: none; }")
+
+        form_body = QWidget()
+        form_body.setStyleSheet("background-color: transparent;")
+        root_layout = QVBoxLayout(form_body)
+        root_layout.setSpacing(14)
+        root_layout.setContentsMargins(4, 4, 6, 4)
 
         # Row 1: Expense Classification (2 Columns)
         row1 = QHBoxLayout()

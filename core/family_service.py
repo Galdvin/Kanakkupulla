@@ -54,6 +54,11 @@ class FamilyService:
                 if is_active and not existing_member.is_active:
                     existing_member.is_active = True
                     db.commit()
+                    try:
+                        from core.events import AppEvents
+                        AppEvents.members_changed.emit()
+                    except Exception:
+                        pass
                 db.expunge(existing_member)
                 return True, "Family member already exists", existing_member
 
@@ -88,6 +93,11 @@ class FamilyService:
             db.commit()
             db.refresh(member)
             db.expunge(member)
+            try:
+                from core.events import AppEvents
+                AppEvents.members_changed.emit()
+            except Exception:
+                pass
             return True, "Family member added successfully", member
         except Exception as e:
             db.rollback()

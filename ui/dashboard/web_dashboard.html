@@ -866,16 +866,22 @@
       // 1. Update Member Selector if members provided
       if (data.members && data.members.length > 0) {
         const sel = document.getElementById('memberSelector');
-        const currVal = sel.value;
+        const currVal = (data.selected_member_id !== undefined) ? String(data.selected_member_id) : sel.value;
         sel.innerHTML = '<option value="" class="bg-slate-900 text-slate-200">👨‍👩‍👧‍👦 Family Overview (Consolidated)</option>';
         data.members.forEach(m => {
           const opt = document.createElement('option');
           opt.value = m.id;
           opt.className = "bg-slate-900 text-slate-200";
           opt.innerText = `👤 ${m.name} (${m.relation_type})`;
-          if (currVal && currVal == m.id) opt.selected = true;
+          if (currVal && currVal == String(m.id)) opt.selected = true;
           sel.appendChild(opt);
         });
+      }
+      if (data.selected_period) {
+        const pSel = document.getElementById('periodSelector');
+        if (pSel && pSel.value !== data.selected_period) {
+          pSel.value = data.selected_period;
+        }
       }
 
       // 2. Update 8 KPI Cards
@@ -1169,28 +1175,43 @@
         const pct = (c.amount_paise / totalPaise);
         const angle = pct * 360;
 
-        // SVG Arc Path
-        const x1 = cx + R * Math.cos(Math.PI * startAngle / 180);
-        const y1 = cy + R * Math.sin(Math.PI * startAngle / 180);
-        const x2 = cx + R * Math.cos(Math.PI * (startAngle + angle) / 180);
-        const y2 = cy + R * Math.sin(Math.PI * (startAngle + angle) / 180);
+        if (angle >= 359.99) {
+          // Full 100% single-category ring (SVG arc with identical start/end draws nothing)
+          const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('cx', cx);
+          ring.setAttribute('cy', cy);
+          ring.setAttribute('r', (R + r) / 2);
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', color);
+          ring.setAttribute('stroke-width', R - r);
+          ring.style.cursor = 'pointer';
+          ring.onmouseenter = () => { ring.style.filter = 'brightness(1.2)'; };
+          ring.onmouseleave = () => { ring.style.filter = 'none'; };
+          svg.appendChild(ring);
+        } else if (angle > 0) {
+          // SVG Arc Path
+          const x1 = cx + R * Math.cos(Math.PI * startAngle / 180);
+          const y1 = cy + R * Math.sin(Math.PI * startAngle / 180);
+          const x2 = cx + R * Math.cos(Math.PI * (startAngle + angle) / 180);
+          const y2 = cy + R * Math.sin(Math.PI * (startAngle + angle) / 180);
 
-        const x3 = cx + r * Math.cos(Math.PI * (startAngle + angle) / 180);
-        const y3 = cy + r * Math.sin(Math.PI * (startAngle + angle) / 180);
-        const x4 = cx + r * Math.cos(Math.PI * startAngle / 180);
-        const y4 = cy + r * Math.sin(Math.PI * startAngle / 180);
+          const x3 = cx + r * Math.cos(Math.PI * (startAngle + angle) / 180);
+          const y3 = cy + r * Math.sin(Math.PI * (startAngle + angle) / 180);
+          const x4 = cx + r * Math.cos(Math.PI * startAngle / 180);
+          const y4 = cy + r * Math.sin(Math.PI * startAngle / 180);
 
-        const largeArc = angle > 180 ? 1 : 0;
-        const d = `M ${x1} ${y1} A ${R} ${R} 0 ${largeArc} 1 ${x2} ${y2} L ${x3} ${y3} A ${r} ${r} 0 ${largeArc} 0 ${x4} ${y4} Z`;
+          const largeArc = angle > 180 ? 1 : 0;
+          const d = `M ${x1} ${y1} A ${R} ${R} 0 ${largeArc} 1 ${x2} ${y2} L ${x3} ${y3} A ${r} ${r} 0 ${largeArc} 0 ${x4} ${y4} Z`;
 
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', d);
-        path.setAttribute('fill', color);
-        path.style.cursor = 'pointer';
-        path.style.transition = 'transform 0.2s ease';
-        path.onmouseenter = () => { path.style.filter = 'brightness(1.2)'; };
-        path.onmouseleave = () => { path.style.filter = 'none'; };
-        svg.appendChild(path);
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', d);
+          path.setAttribute('fill', color);
+          path.style.cursor = 'pointer';
+          path.style.transition = 'transform 0.2s ease';
+          path.onmouseenter = () => { path.style.filter = 'brightness(1.2)'; };
+          path.onmouseleave = () => { path.style.filter = 'none'; };
+          svg.appendChild(path);
+        }
 
         startAngle += angle;
 
@@ -1341,15 +1362,74 @@
       });
     }
 
+    // Native Qt WebChannel Bridge (works cleanly without requiring external qwebchannel.js)
+    let _bridgeReady = false;
+    let _pendingFilter = null;
+    let _wcReqId = 1;
+
+    function initNativeQtBridge() {
+      if (window.pyBridge && window.pyBridge.onFilterChange) {
+        _bridgeReady = true;
+        return;
+      }
+      if (typeof QWebChannel !== 'undefined' && typeof qt !== 'undefined' && qt.webChannelTransport) {
+        new QWebChannel(qt.webChannelTransport, function(channel) {
+          window.pyBridge = channel.objects.pyBridge;
+          _bridgeReady = true;
+          if (_pendingFilter) {
+            const p = _pendingFilter;
+            _pendingFilter = null;
+            window.pyBridge.onFilterChange(p.memberId, p.period);
+          }
+        });
+        return;
+      }
+      if (typeof qt !== 'undefined' && qt.webChannelTransport) {
+        const transport = qt.webChannelTransport;
+        const initId = _wcReqId++;
+        transport.onmessage = function(msg) {
+          try {
+            const resp = JSON.parse(msg.data);
+            if (resp.id === initId && resp.data && resp.data.pyBridge) {
+              window.pyBridge = {
+                onFilterChange: function(memberId, period) {
+                  transport.send(JSON.stringify({
+                    type: 6,
+                    id: _wcReqId++,
+                    object: "pyBridge",
+                    method: "onFilterChange",
+                    args: [String(memberId || ""), String(period || "This Month")]
+                  }));
+                }
+              };
+              _bridgeReady = true;
+              if (_pendingFilter) {
+                const p = _pendingFilter;
+                _pendingFilter = null;
+                window.pyBridge.onFilterChange(p.memberId, p.period);
+              }
+            }
+          } catch (err) {
+            console.error("WebChannel transport error:", err);
+          }
+        };
+        transport.send(JSON.stringify({ type: 3, id: initId }));
+      }
+    }
+
     // Refresh trigger back to Python
     window.triggerRefresh = function() {
-      const memberId = document.getElementById('memberSelector').value;
-      const period = document.getElementById('periodSelector').value;
-      // Injected Python bridge or trigger
-      if (window.pyBridge && window.pyBridge.onFilterChange) {
+      const memberId = String(document.getElementById('memberSelector').value || "");
+      const period = String(document.getElementById('periodSelector').value || "This Month");
+      if (_bridgeReady && window.pyBridge && window.pyBridge.onFilterChange) {
         window.pyBridge.onFilterChange(memberId, period);
+      } else {
+        _pendingFilter = { memberId, period };
+        initNativeQtBridge();
       }
     };
+
+    initNativeQtBridge();
 
     window.addEventListener('resize', () => {
       renderMainChart();

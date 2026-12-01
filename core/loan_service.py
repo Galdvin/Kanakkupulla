@@ -85,6 +85,11 @@ class LoanService:
             db.commit()
             db.refresh(loan)
             db.expunge(loan)
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Loan created successfully", loan
         except Exception as e:
             db.rollback()
@@ -143,6 +148,12 @@ class LoanService:
             db.add(payment)
 
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.accounts_changed.emit()
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "EMI payment recorded successfully"
         except Exception as e:
             db.rollback()
@@ -162,6 +173,11 @@ class LoanService:
                 return False, "Loan not found"
             db.delete(loan)
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Loan deleted successfully"
         except Exception as e:
             db.rollback()

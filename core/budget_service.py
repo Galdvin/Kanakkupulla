@@ -67,6 +67,11 @@ class BudgetService:
             db.commit()
             db.refresh(budget)
             db.expunge(budget)
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Budget created successfully", budget
         except Exception as e:
             db.rollback()
@@ -86,6 +91,11 @@ class BudgetService:
                 return False, "Budget not found"
             db.delete(budget)
             db.commit()
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
             return True, "Budget deleted successfully"
         except Exception as e:
             db.rollback()

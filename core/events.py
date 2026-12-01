@@ -11,6 +11,7 @@ class ApplicationEventBus(QObject):
     categories_changed = Signal()
     members_changed = Signal()
     transactions_changed = Signal()
+    data_changed = Signal()
 
 
 # Global Singleton Instance
