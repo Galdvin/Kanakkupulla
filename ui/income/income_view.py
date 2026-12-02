@@ -15,6 +15,7 @@ from ui.widgets.datepicker import FintechDatePicker
 from core.accounting_service import AccountService
 from core.financial_utils import format_inr, inr_to_paise, format_date
 from config.constants import DEFAULT_INCOME_SOURCES
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area, wire_refresh_button
 from ui.table_helper import configure_fintech_table, INCOME_WIDTHS
 
 class IncomeEntryDialog(QDialog):
@@ -23,16 +24,20 @@ class IncomeEntryDialog(QDialog):
         self.income = income
         self.is_edit = income is not None
         self.setWindowTitle("Edit Income" if self.is_edit else "Record Income")
-        self.resize(500, 560)
-        self.setMinimumSize(460, 500)
+        fit_dialog_to_screen(self, 520, 520, min_w=450, min_h=410)
         self.init_ui()
         if self.is_edit:
             self.populate_existing_data()
 
     def init_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(14)
-        layout.setContentsMargins(28, 24, 28, 24)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(12)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(12)
+        layout.setContentsMargins(4, 4, 6, 4)
 
         # Source / Title
         layout.addWidget(QLabel("Income Source / Title:"))
@@ -98,8 +103,10 @@ class IncomeEntryDialog(QDialog):
         self.ref_input.setPlaceholderText("Optional transaction reference")
         self.ref_input.setFixedHeight(38)
         layout.addWidget(self.ref_input)
+        layout.addStretch(1)
 
-        layout.addSpacing(10)
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
         self.save_btn = QPushButton("Save Income")
         self.save_btn.setProperty("class", "PrimaryBtn")
         self.save_btn.setFixedHeight(42)
@@ -117,7 +124,7 @@ class IncomeEntryDialog(QDialog):
             }
         """)
         self.save_btn.clicked.connect(self.save)
-        layout.addWidget(self.save_btn)
+        outer_layout.addWidget(self.save_btn)
 
     def populate_existing_data(self):
         if not self.income:
@@ -294,7 +301,7 @@ class IncomeView(QWidget):
         footer.addStretch()
 
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_income)
+        wire_refresh_button(refresh_btn, self.refresh)
         footer.addWidget(refresh_btn)
         layout.addLayout(footer)
 

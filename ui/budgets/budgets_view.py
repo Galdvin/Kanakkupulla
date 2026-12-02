@@ -10,15 +10,17 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from core.budget_service import BudgetService, BudgetAlertLevel
+from core.events import AppEvents
 from core.family_service import FamilyService
 from ui.budgets.budget_dialog import BudgetDialog
+from ui.dialog_helper import make_kpi_card
 
 class BudgetsView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.layout = QVBoxLayout(self)
-        self.layout.setContentsMargins(24, 24, 24, 24)
-        self.layout.setSpacing(16)
+        self.layout.setContentsMargins(20, 18, 20, 18)
+        self.layout.setSpacing(12)
 
         # Header bar
         header_layout = QHBoxLayout()
@@ -86,6 +88,22 @@ class BudgetsView(QWidget):
         self.layout.addWidget(self.scroll_area)
 
         self.load_data()
+        AppEvents.transactions_changed.connect(self.load_data)
+        AppEvents.members_changed.connect(self.refresh)
+        AppEvents.data_changed.connect(self.load_data)
+
+    def refresh(self):
+        curr = self.member_combo.currentData()
+        self.member_combo.blockSignals(True)
+        self.member_combo.clear()
+        self.member_combo.addItem("All Budgets (Family & Members)", None)
+        for m in FamilyService.get_all_members():
+            self.member_combo.addItem(f"👤 {m.name}", m.id)
+        idx = self.member_combo.findData(curr)
+        if idx >= 0:
+            self.member_combo.setCurrentIndex(idx)
+        self.member_combo.blockSignals(False)
+        self.load_data()
 
     def open_add_dialog(self):
         dlg = BudgetDialog(self)
@@ -138,42 +156,37 @@ class BudgetsView(QWidget):
                 self._add_budget_card(st)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
-        card = QFrame()
-        card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 14px;
-            }
-        """)
-        lay = QVBoxLayout(card)
-        lay.setSpacing(4)
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;")
-        v_lbl = QLabel(value)
-        v_lbl.setStyleSheet(f"color: {val_color}; font-size: 20px; font-weight: 700;")
-        lay.addWidget(t_lbl)
-        lay.addWidget(v_lbl)
-        self.kpi_layout.addWidget(card)
+        self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
     def _add_budget_card(self, st: dict):
         card = QFrame()
+        card.setObjectName("budgetCard")
         card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 16px;
+            QFrame#budgetCard {
+                background-color: #111827;
+                border: 1px solid #1e293b;
+                border-radius: 10px;
+            }
+            QFrame#budgetCard QLabel {
+                border: none;
+                padding: 0px;
+                background: transparent;
             }
         """)
         lay = QVBoxLayout(card)
-        lay.setSpacing(12)
+        lay.setContentsMargins(16, 12, 16, 14)
+        lay.setSpacing(8)
 
         # Header row: Name, Scope, Alert Badge, Delete
         top_row = QHBoxLayout()
+        top_row.setSpacing(10)
         name_lbl = QLabel(st["name"])
         name_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #f8fafc;")
         top_row.addWidget(name_lbl)
 
         scope_badge = QLabel(f"👤 {st['member_name']}")
-        scope_badge.setStyleSheet("background-color: #0f172a; color: #38bdf8; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;")
+        scope_badge.setObjectName("scopeBadge")
+        scope_badge.setStyleSheet("QLabel#scopeBadge { background-color: #0f172a; color: #38bdf8; border: 1px solid #1e293b; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 600; }")
         top_row.addWidget(scope_badge)
 
         top_row.addStretch()
@@ -187,39 +200,44 @@ class BudgetsView(QWidget):
         }
         bg_col, txt_col = alert_colors.get(st["alert_level"], ("#334155", "#94a3b8"))
         alert_badge = QLabel(st["alert_level"].upper())
-        alert_badge.setStyleSheet(f"background-color: {bg_col}; color: {txt_col}; padding: 4px 12px; border-radius: 6px; font-size: 11px; font-weight: 700;")
+        alert_badge.setObjectName("alertBadge")
+        alert_badge.setStyleSheet(f"QLabel#alertBadge {{ background-color: {bg_col}; color: {txt_col}; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }}")
         top_row.addWidget(alert_badge)
 
         del_btn = QPushButton("✕")
-        del_btn.setFixedSize(28, 28)
-        del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #94a3b8; border-radius: 4px; font-weight: bold; } QPushButton:hover { background-color: #ef4444; color: white; }")
+        del_btn.setFixedSize(26, 26)
+        del_btn.setCursor(Qt.PointingHandCursor)
+        del_btn.setStyleSheet("QPushButton { background-color: #1e293b; color: #94a3b8; border: 1px solid #334155; border-radius: 6px; padding: 0px; margin: 0px; font-size: 12px; font-weight: 700; } QPushButton:hover { background-color: #ef4444; color: white; border-color: #ef4444; }")
         del_btn.clicked.connect(lambda _, b_id=st["budget_id"]: self.delete_budget(b_id))
         top_row.addWidget(del_btn)
         lay.addLayout(top_row)
 
         # Sub-info row: Dates & Period
-        dates_lbl = QLabel(f"Period: {st['period_type']}  |  {st['start_date'].strftime('%d-%m-%Y')} to {st['end_date'].strftime('%d-%m-%Y')}")
+        dates_lbl = QLabel(f"Period: {st['period_type']}  •  {st['start_date'].strftime('%d-%m-%Y')} to {st['end_date'].strftime('%d-%m-%Y')}")
         dates_lbl.setStyleSheet("color: #64748b; font-size: 12px;")
         lay.addWidget(dates_lbl)
 
         # Amount Details Row
         amt_row = QHBoxLayout()
+        amt_row.setSpacing(14)
         spent_str = f"Spent: ₹{st['total_spent_paise'] / 100:,.2f}"
         cap_str = f"Cap: ₹{st['total_budget_paise'] / 100:,.2f}"
         rem_str = f"Remaining: ₹{st['remaining_paise'] / 100:,.2f}" if st['remaining_paise'] >= 0 else f"Over by: ₹{abs(st['remaining_paise']) / 100:,.2f}"
 
         s_lbl = QLabel(spent_str)
-        s_lbl.setStyleSheet("font-weight: 600; color: #f8fafc;")
+        s_lbl.setStyleSheet("font-weight: 700; color: #f8fafc; font-size: 13px;")
         c_lbl = QLabel(cap_str)
-        c_lbl.setStyleSheet("color: #94a3b8;")
+        c_lbl.setStyleSheet("color: #94a3b8; font-size: 13px;")
         r_lbl = QLabel(rem_str)
-        r_lbl.setStyleSheet("font-weight: 600; color: #34d399;" if st['remaining_paise'] >= 0 else "font-weight: 600; color: #f43f5e;")
+        r_lbl.setStyleSheet("font-weight: 700; color: #34d399; font-size: 13px;" if st['remaining_paise'] >= 0 else "font-weight: 700; color: #f43f5e; font-size: 13px;")
+        pct_lbl = QLabel(f"({st['utilization_pct']}%)")
+        pct_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600;")
 
         amt_row.addWidget(s_lbl)
         amt_row.addWidget(c_lbl)
         amt_row.addStretch()
         amt_row.addWidget(r_lbl)
-        amt_row.addWidget(QLabel(f"({st['utilization_pct']}%)"))
+        amt_row.addWidget(pct_lbl)
         lay.addLayout(amt_row)
 
         # Progress Bar
@@ -239,7 +257,7 @@ class BudgetsView(QWidget):
 
         bar.setStyleSheet(f"""
             QProgressBar {{
-                background-color: #0f172a; border: none; border-radius: 4px;
+                background-color: #090d16; border: none; border-radius: 4px;
             }}
             QProgressBar::chunk {{
                 background-color: {bar_color}; border-radius: 4px;
@@ -250,12 +268,25 @@ class BudgetsView(QWidget):
         # Category Breakdown (if any allocated)
         if st.get("category_breakdown"):
             cat_box = QFrame()
-            cat_box.setStyleSheet("background-color: #0f172a; border-radius: 6px; padding: 10px;")
+            cat_box.setObjectName("catAllocBox")
+            cat_box.setStyleSheet("""
+                QFrame#catAllocBox {
+                    background-color: #0b1120;
+                    border: 1px solid #1e293b;
+                    border-radius: 8px;
+                }
+                QFrame#catAllocBox QLabel {
+                    border: none;
+                    padding: 0px;
+                    background: transparent;
+                }
+            """)
             cat_lay = QVBoxLayout(cat_box)
-            cat_lay.setSpacing(6)
+            cat_lay.setContentsMargins(12, 8, 12, 8)
+            cat_lay.setSpacing(4)
 
             title_cat = QLabel("Category Allocations:")
-            title_cat.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 600;")
+            title_cat.setStyleSheet("color: #94a3b8; font-size: 11px; font-weight: 700;")
             cat_lay.addWidget(title_cat)
 
             for cb in st["category_breakdown"]:
@@ -263,7 +294,7 @@ class BudgetsView(QWidget):
                 cn = QLabel(cb["category_name"])
                 cn.setStyleSheet("color: #cbd5e1; font-size: 12px;")
                 cv = QLabel(f"₹{cb['spent_paise'] / 100:,.0f} / ₹{cb['allocated_paise'] / 100:,.0f} ({cb['utilization_pct']}%)")
-                cv.setStyleSheet(f"font-size: 12px; font-weight: 500; color: {'#f43f5e' if cb['spent_paise'] > cb['allocated_paise'] else '#94a3b8'};")
+                cv.setStyleSheet(f"font-size: 12px; font-weight: 600; color: {'#fb7185' if cb['spent_paise'] > cb['allocated_paise'] else '#94a3b8'};")
                 crow.addWidget(cn)
                 crow.addStretch()
                 crow.addWidget(cv)

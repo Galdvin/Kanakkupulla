@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt
 from core.savings_service import SavingsService
 from core.family_service import FamilyService
 from ui.savings.savings_dialog import SavingsGoalDialog, SavingsContributionDialog
+from ui.dialog_helper import make_kpi_card
 
 class SavingsView(QWidget):
     def __init__(self, parent=None):
@@ -160,43 +161,35 @@ class SavingsView(QWidget):
             self._add_goal_card(g)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
-        card = QFrame()
-        card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 14px;
-            }
-        """)
-        lay = QVBoxLayout(card)
-        lay.setSpacing(4)
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;")
-        v_lbl = QLabel(value)
-        v_lbl.setStyleSheet(f"color: {val_color}; font-size: 20px; font-weight: 700;")
-        lay.addWidget(t_lbl)
-        lay.addWidget(v_lbl)
-        self.kpi_layout.addWidget(card)
+        self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
     def _add_goal_card(self, g):
         card = QFrame()
+        card.setObjectName("savingsCard")
         card.setStyleSheet("""
-            QFrame {
+            QFrame#savingsCard {
                 background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 16px;
+                border-radius: 8px;
+            }
+            QFrame#savingsCard QLabel {
+                border: none; padding: 0px; background: transparent;
             }
         """)
         lay = QVBoxLayout(card)
-        lay.setSpacing(12)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
 
         # Header: Name, Member, Priority, Status, Delete
         top_row = QHBoxLayout()
+        top_row.setSpacing(8)
         name_lbl = QLabel(g.goal_name)
-        name_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #f8fafc;")
+        name_lbl.setStyleSheet("font-size: 15px; font-weight: 700; color: #f8fafc;")
         top_row.addWidget(name_lbl)
 
         member_name = g.family_member.name if g.family_member else "Family"
         member_badge = QLabel(f"👤 {member_name}")
-        member_badge.setStyleSheet("background-color: #0f172a; color: #38bdf8; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;")
+        member_badge.setObjectName("memberBadge")
+        member_badge.setStyleSheet("QLabel#memberBadge { background-color: #0f172a; color: #38bdf8; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }")
         top_row.addWidget(member_badge)
 
         priority_colors = {
@@ -207,24 +200,26 @@ class SavingsView(QWidget):
         }
         bg_col, txt_col = priority_colors.get(g.priority, ("#334155", "#94a3b8"))
         prio_badge = QLabel(g.priority.upper())
-        prio_badge.setStyleSheet(f"background-color: {bg_col}; color: {txt_col}; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;")
+        prio_badge.setObjectName("prioBadge")
+        prio_badge.setStyleSheet(f"QLabel#prioBadge {{ background-color: {bg_col}; color: {txt_col}; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }}")
         top_row.addWidget(prio_badge)
 
         if g.is_completed:
             done_badge = QLabel("✓ COMPLETED")
-            done_badge.setStyleSheet("background-color: #065f46; color: #34d399; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;")
+            done_badge.setObjectName("doneBadge")
+            done_badge.setStyleSheet("QLabel#doneBadge { background-color: #065f46; color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }")
             top_row.addWidget(done_badge)
 
         top_row.addStretch()
 
         deposit_btn = QPushButton("+ Deposit")
-        deposit_btn.setStyleSheet("background-color: #0f766e; color: #f8fafc; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 4px;")
+        deposit_btn.setStyleSheet("QPushButton { background-color: #0f766e; color: #f8fafc; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 4px; min-height: 0px; }")
         deposit_btn.clicked.connect(lambda _, g_id=g.id: self.open_deposit_dialog(g_id))
         top_row.addWidget(deposit_btn)
 
         del_btn = QPushButton("✕")
-        del_btn.setFixedSize(28, 28)
-        del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #94a3b8; border-radius: 4px; font-weight: bold; } QPushButton:hover { background-color: #ef4444; color: white; }")
+        del_btn.setFixedSize(26, 26)
+        del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; border-radius: 4px; font-weight: bold; font-size: 12px; padding: 0px; margin: 0px; } QPushButton:hover { background-color: #ef4444; color: white; }")
         del_btn.clicked.connect(lambda _, g_id=g.id: self.delete_goal(g_id))
         top_row.addWidget(del_btn)
 

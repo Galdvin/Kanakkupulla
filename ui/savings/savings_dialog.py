@@ -14,14 +14,14 @@ from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.savings_service import SavingsService
 from config.constants import GoalPriority
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area
 from ui.widgets.datepicker import FintechDatePicker
 
 class SavingsGoalDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Create Savings Goal")
-        self.resize(520, 650)
-        self.setMinimumSize(480, 580)
+        fit_dialog_to_screen(self, 540, 560, min_w=460, min_h=430)
         self.setStyleSheet("""
             QDialog { background-color: #0a0f1d; color: #f8fafc; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 600; }
@@ -35,14 +35,14 @@ class SavingsGoalDialog(QDialog):
             }
         """)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-        layout.setContentsMargins(24, 20, 24, 20)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(10)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
-        # Header Title
+        # Header Title (Pinned top)
         header_wrap = QWidget()
         header_layout = QVBoxLayout(header_wrap)
-        header_layout.setContentsMargins(0, 0, 0, 4)
+        header_layout.setContentsMargins(4, 0, 4, 2)
         header_layout.setSpacing(2)
 
         title = QLabel("🎯 New Financial Goal")
@@ -52,7 +52,12 @@ class SavingsGoalDialog(QDialog):
         sub_title = QLabel("Set family milestones and planned monthly deposits")
         sub_title.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
         header_layout.addWidget(sub_title)
-        layout.addWidget(header_wrap)
+        outer_layout.addWidget(header_wrap)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(10)
+        layout.setContentsMargins(4, 2, 6, 4)
 
         # Goal Name
         layout.addWidget(QLabel("Goal Name *"))
@@ -116,10 +121,11 @@ class SavingsGoalDialog(QDialog):
         self.notes_input = QTextEdit()
         self.notes_input.setFixedHeight(54)
         layout.addWidget(self.notes_input)
+        layout.addStretch(1)
 
-        layout.addSpacing(6)
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
 
-        # Buttons
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setFixedHeight(40)
@@ -149,7 +155,7 @@ class SavingsGoalDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
     def save(self):
         name = self.name_input.text().strip()
@@ -204,8 +210,7 @@ class SavingsContributionDialog(QDialog):
     def __init__(self, preselected_goal_id: Optional[int] = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Record Savings Contribution")
-        self.resize(520, 580)
-        self.setMinimumSize(480, 520)
+        fit_dialog_to_screen(self, 520, 530, min_w=460, min_h=420)
         self.setStyleSheet("""
             QDialog { background-color: #0a0f1d; color: #f8fafc; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 600; }
@@ -219,14 +224,14 @@ class SavingsContributionDialog(QDialog):
             }
         """)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(11)
-        layout.setContentsMargins(24, 20, 24, 20)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(10)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
-        # Header Title
+        # Header Title (Pinned top)
         header_wrap = QWidget()
         header_layout = QVBoxLayout(header_wrap)
-        header_layout.setContentsMargins(0, 0, 0, 4)
+        header_layout.setContentsMargins(4, 0, 4, 2)
         header_layout.setSpacing(2)
 
         title = QLabel("💰 Add Contribution to Goal")
@@ -236,7 +241,12 @@ class SavingsContributionDialog(QDialog):
         sub_title = QLabel("Allocate funds towards an active savings milestone")
         sub_title.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
         header_layout.addWidget(sub_title)
-        layout.addWidget(header_wrap)
+        outer_layout.addWidget(header_wrap)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(10)
+        layout.setContentsMargins(4, 2, 6, 4)
 
         # Goal selector
         layout.addWidget(QLabel("Target Savings Goal *"))
@@ -284,10 +294,11 @@ class SavingsContributionDialog(QDialog):
         self.notes_input.setFixedHeight(38)
         self.notes_input.setPlaceholderText("e.g. Salary bonus deposit")
         layout.addWidget(self.notes_input)
+        layout.addStretch(1)
 
-        layout.addSpacing(6)
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
 
-        # Buttons
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setFixedHeight(40)
@@ -317,7 +328,7 @@ class SavingsContributionDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
     def save(self):
         goal_id = self.goal_combo.currentData()

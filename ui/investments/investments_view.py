@@ -14,6 +14,7 @@ from core.investment_service import InvestmentService
 from core.family_service import FamilyService
 from ui.investments.investment_dialog import InvestmentDialog, UpdateValuationDialog
 from ui.table_helper import configure_fintech_table
+from ui.dialog_helper import make_kpi_card
 
 class InvestmentsView(QWidget):
     def __init__(self, parent=None):
@@ -82,9 +83,13 @@ class InvestmentsView(QWidget):
 
         # Asset Class Pills Row
         self.pills_container = QFrame()
-        self.pills_container.setStyleSheet("background-color: #1e293b; border-radius: 8px; padding: 10px 14px; border: 1px solid #334155;")
+        self.pills_container.setObjectName("pillsContainer")
+        self.pills_container.setStyleSheet("""
+            QFrame#pillsContainer { background-color: #1e293b; border-radius: 8px; border: 1px solid #334155; }
+            QFrame#pillsContainer QLabel { border: none; padding: 0px; background: transparent; }
+        """)
         self.pills_layout = QHBoxLayout(self.pills_container)
-        self.pills_layout.setContentsMargins(4, 4, 4, 4)
+        self.pills_layout.setContentsMargins(12, 8, 12, 8)
         self.layout.addWidget(self.pills_container)
 
         # Holdings Table
@@ -199,34 +204,20 @@ class InvestmentsView(QWidget):
             a_lay.setSpacing(6)
 
             edit_btn = QPushButton("Valuate")
-            edit_btn.setStyleSheet("background-color: #0284c7; color: white; padding: 2px 8px; border-radius: 4px; font-size: 11px;")
+            edit_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; min-height: 0px; }")
             edit_btn.clicked.connect(lambda _, i_id=inv.id: self.open_valuation_dialog(i_id))
             a_lay.addWidget(edit_btn)
 
             del_btn = QPushButton("✕")
-            del_btn.setStyleSheet("background-color: #334155; color: #94a3b8; padding: 2px 8px; border-radius: 4px; font-weight: bold;")
+            del_btn.setFixedSize(24, 24)
+            del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; padding: 0px; margin: 0px; border-radius: 4px; font-weight: bold; font-size: 12px; } QPushButton:hover { background-color: #ef4444; color: white; }")
             del_btn.clicked.connect(lambda _, i_id=inv.id: self.delete_investment(i_id))
             a_lay.addWidget(del_btn)
 
             self.table.setCellWidget(row, 7, action_widget)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
-        card = QFrame()
-        card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 14px;
-            }
-        """)
-        lay = QVBoxLayout(card)
-        lay.setSpacing(4)
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;")
-        v_lbl = QLabel(value)
-        v_lbl.setStyleSheet(f"color: {val_color}; font-size: 20px; font-weight: 700;")
-        lay.addWidget(t_lbl)
-        lay.addWidget(v_lbl)
-        self.kpi_layout.addWidget(card)
+        self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
     def delete_investment(self, inv_id: int):
         reply = QMessageBox.question(

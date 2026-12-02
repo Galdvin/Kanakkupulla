@@ -7,11 +7,12 @@ from typing import Optional
 from datetime import date
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
-    QComboBox, QDateEdit, QPushButton, QMessageBox, QTextEdit
+    QComboBox, QDateEdit, QPushButton, QMessageBox, QTextEdit, QWidget
 )
 from PySide6.QtCore import Qt, QDate
 from core.family_service import FamilyService
 from core.investment_service import InvestmentService
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area
 from ui.widgets.datepicker import FintechDatePicker
 
 ASSET_TYPES = [
@@ -32,7 +33,7 @@ class InvestmentDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add Investment Holding")
-        self.setFixedSize(520, 620)
+        fit_dialog_to_screen(self, 560, 560, min_w=480, min_h=430)
         self.setStyleSheet("""
             QDialog { background-color: #0f172a; color: #f8fafc; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 500; }
@@ -45,13 +46,18 @@ class InvestmentDialog(QDialog):
             }
         """)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 24, 24, 24)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(12)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
         title = QLabel("New Asset / Investment")
         title.setStyleSheet("font-size: 18px; font-weight: 700; color: #38bdf8;")
-        layout.addWidget(title)
+        outer_layout.addWidget(title)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(12)
+        layout.setContentsMargins(2, 2, 6, 4)
 
         # Asset Name
         layout.addWidget(QLabel("Asset / Holding Name *"))
@@ -133,21 +139,26 @@ class InvestmentDialog(QDialog):
         self.notes_input = QLineEdit()
         self.notes_input.setPlaceholderText("SIP details, lock-in period, etc.")
         layout.addWidget(self.notes_input)
+        layout.addStretch(1)
 
-        # Buttons
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         cancel_btn = QPushButton("Cancel")
+        cancel_btn.setFixedHeight(40)
         cancel_btn.setStyleSheet("background-color: #334155; color: #f8fafc; padding: 9px 18px; border-radius: 6px;")
         cancel_btn.clicked.connect(self.reject)
 
         save_btn = QPushButton("Add Investment")
+        save_btn.setFixedHeight(40)
         save_btn.setStyleSheet("background-color: #0284c7; color: white; font-weight: 600; padding: 9px 18px; border-radius: 6px;")
         save_btn.clicked.connect(self.save)
 
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
     def save(self):
         name = self.name_input.text().strip()
@@ -207,7 +218,7 @@ class UpdateValuationDialog(QDialog):
     def __init__(self, preselected_inv_id: Optional[int] = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Update Asset Market Valuation")
-        self.setFixedSize(440, 320)
+        fit_dialog_to_screen(self, 440, 330, min_w=400, min_h=280)
         self.setStyleSheet("""
             QDialog { background-color: #0f172a; color: #f8fafc; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 500; }

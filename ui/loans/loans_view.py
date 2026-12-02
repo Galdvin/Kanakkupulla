@@ -13,6 +13,7 @@ from core.loan_service import LoanService
 from core.family_service import FamilyService
 from config.constants import LoanStatus
 from ui.loans.loan_dialog import LoanDialog, LoanPaymentDialog
+from ui.dialog_helper import make_kpi_card
 
 class LoansView(QWidget):
     def __init__(self, parent=None):
@@ -136,69 +137,63 @@ class LoansView(QWidget):
             self._add_loan_card(l)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
-        card = QFrame()
-        card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 14px;
-            }
-        """)
-        lay = QVBoxLayout(card)
-        lay.setSpacing(4)
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;")
-        v_lbl = QLabel(value)
-        v_lbl.setStyleSheet(f"color: {val_color}; font-size: 20px; font-weight: 700;")
-        lay.addWidget(t_lbl)
-        lay.addWidget(v_lbl)
-        self.kpi_layout.addWidget(card)
+        self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
     def _add_loan_card(self, loan):
         card = QFrame()
+        card.setObjectName("loanCard")
         card.setStyleSheet("""
-            QFrame {
+            QFrame#loanCard {
                 background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 16px;
+                border-radius: 8px;
+            }
+            QFrame#loanCard QLabel {
+                border: none; padding: 0px; background: transparent;
             }
         """)
         lay = QVBoxLayout(card)
-        lay.setSpacing(12)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
 
         # Header Row: Name, Lender, Borrower, Status, Actions
         top_row = QHBoxLayout()
+        top_row.setSpacing(8)
         name_lbl = QLabel(loan.loan_name)
-        name_lbl.setStyleSheet("font-size: 16px; font-weight: 700; color: #f8fafc;")
+        name_lbl.setStyleSheet("font-size: 15px; font-weight: 700; color: #f8fafc;")
         top_row.addWidget(name_lbl)
 
         lender_badge = QLabel(f"🏦 {loan.lender}")
-        lender_badge.setStyleSheet("background-color: #0f172a; color: #94a3b8; padding: 4px 10px; border-radius: 6px; font-size: 11px;")
+        lender_badge.setObjectName("lenderBadge")
+        lender_badge.setStyleSheet("QLabel#lenderBadge { background-color: #0f172a; color: #94a3b8; padding: 3px 8px; border-radius: 6px; font-size: 11px; }")
         top_row.addWidget(lender_badge)
 
         borrower_name = loan.family_member.name if loan.family_member else "Family"
         borrower_badge = QLabel(f"👤 {borrower_name}")
-        borrower_badge.setStyleSheet("background-color: #0f172a; color: #38bdf8; padding: 4px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;")
+        borrower_badge.setObjectName("borrowerBadge")
+        borrower_badge.setStyleSheet("QLabel#borrowerBadge { background-color: #0f172a; color: #38bdf8; padding: 3px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }")
         top_row.addWidget(borrower_badge)
 
         top_row.addStretch()
 
         is_active = loan.status == LoanStatus.ACTIVE.value
         status_badge = QLabel("ACTIVE" if is_active else "CLOSED")
+        status_badge.setObjectName("loanStatusBadge")
         status_badge.setStyleSheet(
-            "background-color: #1e3a8a; color: #60a5fa; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;"
+            "QLabel#loanStatusBadge { background-color: #1e3a8a; color: #60a5fa; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }"
             if is_active else
-            "background-color: #065f46; color: #34d399; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;"
+            "QLabel#loanStatusBadge { background-color: #065f46; color: #34d399; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }"
         )
         top_row.addWidget(status_badge)
 
         if is_active:
             pay_btn = QPushButton("Pay EMI")
-            pay_btn.setStyleSheet("background-color: #10b981; color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600;")
+            pay_btn.setStyleSheet("QPushButton { background-color: #10b981; color: white; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; min-height: 0px; }")
             pay_btn.clicked.connect(lambda _, l_id=loan.id: self.open_payment_dialog(l_id))
             top_row.addWidget(pay_btn)
 
         del_btn = QPushButton("✕")
-        del_btn.setFixedSize(28, 28)
-        del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #94a3b8; border-radius: 4px; font-weight: bold; } QPushButton:hover { background-color: #ef4444; color: white; }")
+        del_btn.setFixedSize(26, 26)
+        del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; border-radius: 4px; font-weight: bold; font-size: 12px; padding: 0px; margin: 0px; } QPushButton:hover { background-color: #ef4444; color: white; }")
         del_btn.clicked.connect(lambda _, l_id=loan.id: self.delete_loan(l_id))
         top_row.addWidget(del_btn)
 

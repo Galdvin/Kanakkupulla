@@ -14,6 +14,7 @@ from PySide6.QtCore import Qt, QDate
 from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.loan_service import LoanService
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area
 from ui.widgets.datepicker import FintechDatePicker
 
 LOAN_DIALOG_STYLE = """
@@ -110,15 +111,14 @@ class LoanDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add Loan & Liability")
-        self.resize(620, 680)
-        self.setMinimumSize(580, 640)
+        fit_dialog_to_screen(self, 640, 580, min_w=540, min_h=440)
         self.setStyleSheet(LOAN_DIALOG_STYLE)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(14)
-        layout.setContentsMargins(24, 20, 24, 20)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(12)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
-        # Header
+        # Header (Pinned top)
         header_wrap = QVBoxLayout()
         header_wrap.setSpacing(2)
         title = QLabel("New Loan / Mortgage / EMI")
@@ -127,7 +127,12 @@ class LoanDialog(QDialog):
         sub.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
         header_wrap.addWidget(title)
         header_wrap.addWidget(sub)
-        layout.addLayout(header_wrap)
+        outer_layout.addLayout(header_wrap)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setContentsMargins(2, 2, 6, 2)
+        layout.setSpacing(12)
 
         # Form Card
         form_card = QFrame()
@@ -240,10 +245,11 @@ class LoanDialog(QDialog):
         calc_lay.addWidget(self.emi_preview_lbl)
         calc_lay.addWidget(self.total_payable_lbl)
         layout.addWidget(self.calc_box)
-
         layout.addStretch(1)
 
-        # Buttons
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
         cancel_btn = QPushButton("Cancel")
@@ -271,7 +277,7 @@ class LoanDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
         self.update_emi_preview()
 
@@ -342,17 +348,21 @@ class LoanPaymentDialog(QDialog):
     def __init__(self, preselected_loan_id: Optional[int] = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Record EMI Payment")
-        self.resize(520, 560)
-        self.setMinimumSize(480, 520)
+        fit_dialog_to_screen(self, 520, 520, min_w=460, min_h=420)
         self.setStyleSheet(LOAN_DIALOG_STYLE)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-        layout.setContentsMargins(24, 24, 24, 24)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(12)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
         title = QLabel("Record EMI Repayment")
         title.setStyleSheet("font-size: 18px; font-weight: 800; color: #10b981;")
-        layout.addWidget(title)
+        outer_layout.addWidget(title)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(11)
+        layout.setContentsMargins(2, 2, 6, 2)
 
         # Select Loan
         layout.addWidget(QLabel("Active Loan *"))
@@ -437,8 +447,11 @@ class LoanPaymentDialog(QDialog):
         self.ref_input.setFixedHeight(38)
         self.ref_input.setPlaceholderText("e.g. UTR123456789")
         layout.addWidget(self.ref_input)
+        layout.addStretch(1)
 
-        # Buttons
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
         cancel_btn = QPushButton("Cancel")
@@ -466,7 +479,7 @@ class LoanPaymentDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
         self.on_loan_changed()
 

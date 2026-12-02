@@ -16,6 +16,7 @@ from core.accounting_service import AccountService
 from core.family_service import FamilyService
 from core.financial_utils import inr_to_paise
 from config.constants import ExpenseKind
+from ui.dialog_helper import fit_dialog_to_screen
 
 FIELD_LABEL_STYLE = "font-size: 12px; font-weight: 600; color: #94a3b8; margin-bottom: 2px;"
 
@@ -45,8 +46,7 @@ class QuickExpenseDialog(QDialog):
         self.expense_kind = expense_kind
         is_occasional = (self.expense_kind == ExpenseKind.OCCASIONAL.value)
         self.setWindowTitle(f"⚡ Quick Expense Entry - {'Occasional / Other' if is_occasional else 'Daily'}")
-        self.resize(620, 640)
-        self.setMinimumSize(580, 560)
+        fit_dialog_to_screen(self, 620, 560, min_w=540, min_h=440)
         self.setStyleSheet(INPUT_STYLE)
         self.init_ui()
 
@@ -125,8 +125,11 @@ class QuickExpenseDialog(QDialog):
             custom_frame.setVisible(is_other)
             if is_other:
                 line_edit.setFocus()
-                if self.height() < 710:
-                    self.resize(self.width(), 710)
+                # Gently expand only within available screen bounds; QScrollArea handles the rest
+                avail_h = self.screen().availableGeometry().height() if self.screen() else 700
+                target_h = min(630, max(440, avail_h - 68))
+                if self.height() < target_h:
+                    self.resize(self.width(), target_h)
 
         combo.currentIndexChanged.connect(on_combo_changed)
         return cell, line_edit, master_cb, custom_frame

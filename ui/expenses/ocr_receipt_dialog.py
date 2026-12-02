@@ -20,6 +20,7 @@ from core.attachment_service import AttachmentService
 from core.family_service import FamilyService
 from core.account_service import AccountService
 from core.category_service import CategoryService
+from ui.dialog_helper import fit_dialog_to_screen
 from ui.widgets.datepicker import FintechDatePicker
 
 
@@ -27,8 +28,7 @@ class SmartReceiptReviewDialog(QDialog):
     def __init__(self, initial_image_path: Optional[Path] = None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Smart Receipt Scanner & Pre-fill")
-        self.resize(980, 700)
-        self.setMinimumSize(880, 640)
+        fit_dialog_to_screen(self, 920, 580, min_w=760, min_h=440)
         self.setStyleSheet("""
             QDialog {
                 background-color: #0b1120;

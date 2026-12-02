@@ -17,6 +17,7 @@ from core.family_service import FamilyService
 from core.transaction_search_service import TransactionSearchService
 from core.financial_utils import format_inr, format_date
 from config.constants import ExpenseKind
+from ui.dialog_helper import wire_refresh_button
 from ui.table_helper import configure_fintech_table, EXPENSES_DAILY_WIDTHS, EXPENSES_OCCASIONAL_WIDTHS
 from ui.expenses.expense_dialog import ExpenseEntryDialog
 from ui.expenses.quick_expense_dialog import QuickExpenseDialog
@@ -31,6 +32,7 @@ class ExpensesView(QWidget):
         try:
             from core.events import AppEvents
             AppEvents.transactions_changed.connect(self.load_expenses)
+            AppEvents.accounts_changed.connect(self.load_expenses)
             AppEvents.categories_changed.connect(self.reload_filters)
             AppEvents.members_changed.connect(self.reload_filters)
         except Exception:
@@ -162,7 +164,7 @@ class ExpensesView(QWidget):
 
         actions_bar.addStretch()
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_expenses)
+        wire_refresh_button(refresh_btn, self.refresh)
         actions_bar.addWidget(refresh_btn)
         layout.addLayout(actions_bar)
 

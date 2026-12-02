@@ -16,6 +16,7 @@ from core.family_service import FamilyService
 from config.constants import TransactionType
 from ui.recurring.recurring_dialog import RecurringRuleDialog
 from ui.table_helper import configure_fintech_table
+from ui.dialog_helper import make_kpi_card
 
 class RecurringView(QWidget):
     def __init__(self, parent=None):
@@ -205,34 +206,20 @@ class RecurringView(QWidget):
             a_lay.setSpacing(6)
 
             toggle_btn = QPushButton("Pause" if r.is_active else "Resume")
-            toggle_btn.setStyleSheet("background-color: #334155; color: #f8fafc; padding: 2px 8px; border-radius: 4px; font-size: 11px;")
+            toggle_btn.setStyleSheet("QPushButton { background-color: #334155; color: #f8fafc; padding: 3px 8px; border-radius: 4px; font-size: 11px; min-height: 0px; }")
             toggle_btn.clicked.connect(lambda _, r_id=r.id: self.toggle_rule(r_id))
             a_lay.addWidget(toggle_btn)
 
             del_btn = QPushButton("✕")
-            del_btn.setStyleSheet("background-color: #334155; color: #94a3b8; padding: 2px 8px; border-radius: 4px; font-weight: bold;")
+            del_btn.setFixedSize(24, 24)
+            del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; padding: 0px; margin: 0px; border-radius: 4px; font-weight: bold; font-size: 12px; } QPushButton:hover { background-color: #ef4444; color: white; }")
             del_btn.clicked.connect(lambda _, r_id=r.id: self.delete_rule(r_id))
             a_lay.addWidget(del_btn)
 
             self.table.setCellWidget(row, 8, action_widget)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
-        card = QFrame()
-        card.setStyleSheet("""
-            QFrame {
-                background-color: #1e293b; border: 1px solid #334155;
-                border-radius: 8px; padding: 14px;
-            }
-        """)
-        lay = QVBoxLayout(card)
-        lay.setSpacing(4)
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600; text-transform: uppercase;")
-        v_lbl = QLabel(value)
-        v_lbl.setStyleSheet(f"color: {val_color}; font-size: 20px; font-weight: 700;")
-        lay.addWidget(t_lbl)
-        lay.addWidget(v_lbl)
-        self.kpi_layout.addWidget(card)
+        self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
     def toggle_rule(self, rule_id: int):
         success, msg, _ = RecurringService.toggle_rule(rule_id)

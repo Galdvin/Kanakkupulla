@@ -587,11 +587,68 @@
       if (globalData) renderTrajectoryChart(globalData.trend_history || []);
     }
 
-    function refreshData() {
-      if (window.pyBridge) {
-        window.pyBridge.onRefresh();
+    let _nwBridgeReady = false;
+    let _nwPendingRefresh = false;
+    let _nwWcReqId = 1;
+
+    function initNetWorthBridge() {
+      if (window.pyBridge && window.pyBridge.onRefresh) {
+        _nwBridgeReady = true;
+        return;
+      }
+      if (typeof QWebChannel !== 'undefined' && typeof qt !== 'undefined' && qt.webChannelTransport) {
+        new QWebChannel(qt.webChannelTransport, function(channel) {
+          window.pyBridge = channel.objects.pyBridge;
+          _nwBridgeReady = true;
+          if (_nwPendingRefresh) {
+            _nwPendingRefresh = false;
+            window.pyBridge.onRefresh();
+          }
+        });
+        return;
+      }
+      if (typeof qt !== 'undefined' && qt.webChannelTransport) {
+        const transport = qt.webChannelTransport;
+        const initId = _nwWcReqId++;
+        transport.onmessage = function(msg) {
+          try {
+            const resp = JSON.parse(msg.data);
+            if (resp.id === initId && resp.data && resp.data.pyBridge) {
+              window.pyBridge = {
+                onRefresh: function() {
+                  transport.send(JSON.stringify({
+                    type: 6,
+                    id: _nwWcReqId++,
+                    object: "pyBridge",
+                    method: "onRefresh",
+                    args: []
+                  }));
+                }
+              };
+              _nwBridgeReady = true;
+              if (_nwPendingRefresh) {
+                _nwPendingRefresh = false;
+                window.pyBridge.onRefresh();
+              }
+            }
+          } catch (err) {
+            console.error("NetWorth WebChannel error:", err);
+          }
+        };
+        transport.send(JSON.stringify({ type: 3, id: initId }));
       }
     }
+
+    function refreshData() {
+      if (_nwBridgeReady && window.pyBridge && window.pyBridge.onRefresh) {
+        window.pyBridge.onRefresh();
+      } else {
+        _nwPendingRefresh = true;
+        initNetWorthBridge();
+      }
+    }
+
+    initNetWorthBridge();
 
     // Called by Python WebEngine host
     window.updateNetWorthData = function(data) {

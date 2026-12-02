@@ -15,6 +15,7 @@ from core.accounting_service_engine import AccountingEngineService
 from core.accounting_service import AccountService
 from core.events import AppEvents
 from core.financial_utils import format_inr, format_date
+from ui.dialog_helper import wire_refresh_button
 from ui.table_helper import configure_fintech_table, LEDGER_WIDTHS, PASSBOOK_WIDTHS
 
 
@@ -87,7 +88,6 @@ class GeneralLedgerView(QWidget):
 
         refresh_btn = QPushButton("Refresh")
         refresh_btn.setFixedHeight(34)
-        refresh_btn.setCursor(Qt.PointingHandCursor)
         refresh_btn.setStyleSheet("""
             QPushButton {
                 background-color: #1e293b; color: #f8fafc; font-weight: 600;
@@ -95,7 +95,7 @@ class GeneralLedgerView(QWidget):
             }
             QPushButton:hover { background-color: #334155; }
         """)
-        refresh_btn.clicked.connect(self.load_ledger)
+        wire_refresh_button(refresh_btn, self.refresh)
         header.addWidget(refresh_btn)
         root.addLayout(header)
 

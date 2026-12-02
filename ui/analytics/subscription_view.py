@@ -16,6 +16,7 @@ from core.user_service import UserService
 from core.financial_utils import format_inr, inr_to_paise, format_date
 from config.constants import RecurringFrequency
 from ui.table_helper import configure_fintech_table, SUBSCRIPTION_WIDTHS
+from ui.dialog_helper import fit_dialog_to_screen, wire_refresh_button
 from ui.widgets.datepicker import FintechDatePicker
 
 class AddSubscriptionDialog(QDialog):
@@ -24,7 +25,7 @@ class AddSubscriptionDialog(QDialog):
         self.subscription = subscription
         self.is_edit = subscription is not None
         self.setWindowTitle("Edit Subscription" if self.is_edit else "Add Subscription / Recurring Payment")
-        self.setFixedSize(420, 400)
+        fit_dialog_to_screen(self, 460, 450, min_w=400, min_h=380)
         self.init_ui()
         if self.is_edit:
             self.name_input.setText(self.subscription.get("title", ""))
@@ -186,9 +187,12 @@ class SubscriptionView(QWidget):
         footer.addWidget(self.del_btn)
 
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_data)
+        wire_refresh_button(refresh_btn, self.refresh)
         footer.addWidget(refresh_btn)
         root.addLayout(footer)
+
+    def refresh(self):
+        self.load_data()
 
     def load_data(self):
         subs = SubscriptionService.get_all_subscriptions()

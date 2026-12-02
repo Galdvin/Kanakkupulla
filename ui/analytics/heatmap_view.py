@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt, QTimer
 from analytics.heatmap_service import HeatmapService
+from core.events import AppEvents
 from core.financial_utils import format_inr
+from ui.dialog_helper import wire_refresh_button
 
 HEATMAP_COLORS = {
     0: "#1e293b", # Zero spending (dark background)
@@ -58,9 +60,10 @@ class HeatmapView(QWidget):
         header.addWidget(self.month_combo)
 
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_data)
+        wire_refresh_button(refresh_btn, self.refresh)
         header.addWidget(refresh_btn)
         root.addLayout(header)
+        AppEvents.transactions_changed.connect(self.load_data)
 
         # Periodic Auto-Refresh Timer (Every 10 seconds)
         self.auto_timer = QTimer(self)

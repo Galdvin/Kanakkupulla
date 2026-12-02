@@ -19,6 +19,7 @@ from PySide6.QtWebEngineCore import QWebEngineSettings
 from PySide6.QtWebChannel import QWebChannel
 
 from analytics.net_worth_service import NetWorthService
+from core.events import AppEvents
 
 
 class NetWorthBridge(QObject):
@@ -35,7 +36,11 @@ class NetWorthBridge(QObject):
 class NetWorthView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._page_loaded: bool = False
         self.init_ui()
+        AppEvents.accounts_changed.connect(self.load_data)
+        AppEvents.transactions_changed.connect(self.load_data)
+        AppEvents.data_changed.connect(self.load_data)
 
     def init_ui(self):
         layout = QVBoxLayout(self)
@@ -65,22 +70,16 @@ class NetWorthView(QWidget):
         layout.addWidget(self.web_view)
 
     def on_load_finished(self, ok: bool):
+        self._page_loaded = bool(ok)
         if ok:
-            # Inject QWebChannel bridge initialization script into page
-            setup_script = """
-            if (typeof QWebChannel !== 'undefined') {
-                new QWebChannel(qt.webChannelTransport, function(channel) {
-                    window.pyBridge = channel.objects.pyBridge;
-                });
-            }
-            """
-            self.web_view.page().runJavaScript(setup_script)
             self.load_data()
 
     def refresh(self):
         self.load_data()
 
     def load_data(self):
+        if not self._page_loaded:
+            return
         data = NetWorthService.get_detailed_net_worth()
         json_str = json.dumps(data)
         js_code = f"if (window.updateNetWorthData) {{ window.updateNetWorthData({json_str}); }}"

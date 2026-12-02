@@ -12,6 +12,7 @@ from core.user_service import UserService
 from core.authentication import AuthService
 from config.constants import UserRole
 from core.financial_utils import format_date
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area, wire_refresh_button
 from ui.table_helper import configure_fintech_table, USERS_WIDTHS
 
 class UserEditDialog(QDialog):
@@ -20,17 +21,23 @@ class UserEditDialog(QDialog):
         self.user = user
         self.is_edit = user is not None
         self.setWindowTitle("Edit User" if self.is_edit else "Add New Member / User")
-        self.setFixedSize(380, 420)
+        fit_dialog_to_screen(self, 440, 520 if self.is_edit else 450, min_w=400, min_h=380)
         self.init_ui()
 
     def init_ui(self):
-        layout = QVBoxLayout(self)
-        layout.setSpacing(14)
-        layout.setContentsMargins(24, 24, 24, 24)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(10)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(10)
+        layout.setContentsMargins(4, 2, 6, 4)
 
         # Full Name
         layout.addWidget(QLabel("Full Name / Display Name:"))
         self.name_input = QLineEdit()
+        self.name_input.setFixedHeight(38)
         self.name_input.setPlaceholderText("e.g. Arun Kumar, Child 1, Father")
         if self.is_edit:
             self.name_input.setText(self.user.full_name)
@@ -39,6 +46,7 @@ class UserEditDialog(QDialog):
         # Username
         layout.addWidget(QLabel("Username:"))
         self.user_input = QLineEdit()
+        self.user_input.setFixedHeight(38)
         self.user_input.setPlaceholderText("Unique login name")
         if self.is_edit:
             self.user_input.setText(self.user.username)
@@ -48,6 +56,7 @@ class UserEditDialog(QDialog):
         # Password
         layout.addWidget(QLabel("Password" + (" (leave blank to keep unchanged):" if self.is_edit else ":")))
         self.pwd_input = QLineEdit()
+        self.pwd_input.setFixedHeight(38)
         self.pwd_input.setEchoMode(QLineEdit.Password)
         self.pwd_input.setPlaceholderText("At least 6 characters")
         layout.addWidget(self.pwd_input)
@@ -55,25 +64,49 @@ class UserEditDialog(QDialog):
         # Role
         layout.addWidget(QLabel("Role:"))
         self.role_combo = QComboBox()
+        self.role_combo.setFixedHeight(38)
         self.role_combo.addItems([UserRole.STANDARD.value, UserRole.ADMIN.value, UserRole.VIEWER.value])
-        if self.is_edit:
-            self.role_combo.setCurrentText(self.user.role)
+        if self.is_edit and self.user.role:
+            r_idx = self.role_combo.findText(self.user.role, Qt.MatchFixedString)
+            if r_idx >= 0:
+                self.role_combo.setCurrentIndex(r_idx)
+            else:
+                self.role_combo.addItem(self.user.role)
+                self.role_combo.setCurrentIndex(self.role_combo.count() - 1)
         layout.addWidget(self.role_combo)
 
         # Status
         if self.is_edit:
             layout.addWidget(QLabel("Status:"))
             self.status_combo = QComboBox()
+            self.status_combo.setFixedHeight(38)
             self.status_combo.addItems(["active", "disabled"])
-            self.status_combo.setCurrentText(self.user.status)
+            if self.user.status:
+                s_idx = self.status_combo.findText(self.user.status, Qt.MatchFixedString)
+                if s_idx >= 0:
+                    self.status_combo.setCurrentIndex(s_idx)
             layout.addWidget(self.status_combo)
 
-        # Save Button
-        layout.addSpacing(10)
+        layout.addStretch(1)
+
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
+        # Action Buttons (Pinned bottom)
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setFixedHeight(42)
+        cancel_btn.clicked.connect(self.reject)
+
         self.save_btn = QPushButton("Save User")
+        self.save_btn.setFixedHeight(42)
+        self.save_btn.setCursor(Qt.PointingHandCursor)
         self.save_btn.setProperty("class", "PrimaryBtn")
         self.save_btn.clicked.connect(self.save)
-        layout.addWidget(self.save_btn)
+
+        btn_row.addWidget(cancel_btn, 1)
+        btn_row.addWidget(self.save_btn, 2)
+        outer_layout.addLayout(btn_row)
 
     def save(self):
         name = self.name_input.text().strip()
@@ -157,10 +190,13 @@ class UsersView(QWidget):
         actions_bar.addStretch()
 
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_users)
+        wire_refresh_button(refresh_btn, self.refresh)
         actions_bar.addWidget(refresh_btn)
 
         layout.addLayout(actions_bar)
+
+    def refresh(self):
+        self.load_users()
 
     def load_users(self):
         users = UserService.get_all_users()

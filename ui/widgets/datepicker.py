@@ -83,12 +83,17 @@ class _FintechCalendarPopup(QFrame):
         super().__init__(picker, Qt.Popup | Qt.FramelessWindowHint)
         self.picker = picker
         self.setObjectName("FintechCalendarPopup")
-        self.setFixedSize(332, 336)
+        self.setFixedSize(336, 340)
         self.setStyleSheet("""
             QFrame#FintechCalendarPopup {
                 background-color: #0b1120;
                 border: 1px solid #334155;
                 border-radius: 12px;
+            }
+            QFrame#FintechCalendarPopup QLabel {
+                background-color: transparent;
+                border: none;
+                padding: 0px;
             }
         """)
 
@@ -102,16 +107,17 @@ class _FintechCalendarPopup(QFrame):
 
         # 1. Navigation Header: [«] [‹]  [December 2027 ▾]  [›] [»]
         nav_bar = QFrame()
-        nav_bar.setFixedHeight(38)
+        nav_bar.setObjectName("calendarNavBar")
+        nav_bar.setFixedHeight(40)
         nav_bar.setStyleSheet("""
-            QFrame {
+            QFrame#calendarNavBar {
                 background-color: #0f172a;
                 border: 1px solid #1e293b;
                 border-radius: 8px;
             }
         """)
         nav_lay = QHBoxLayout(nav_bar)
-        nav_lay.setContentsMargins(6, 4, 6, 4)
+        nav_lay.setContentsMargins(8, 6, 8, 6)
         nav_lay.setSpacing(4)
 
         nav_btn_style = """
@@ -120,10 +126,14 @@ class _FintechCalendarPopup(QFrame):
                 color: #94a3b8;
                 border: none;
                 border-radius: 6px;
-                font-size: 13px;
+                font-size: 14px;
                 font-weight: 700;
-                min-width: 26px;
+                padding: 0px;
+                margin: 0px;
+                min-width: 28px;
+                max-width: 28px;
                 min-height: 28px;
+                max-height: 28px;
             }
             QPushButton:hover {
                 background-color: #1e293b;
@@ -132,18 +142,22 @@ class _FintechCalendarPopup(QFrame):
         """
 
         self.prev_year_btn = QPushButton("«")
+        self.prev_year_btn.setFixedSize(28, 28)
         self.prev_year_btn.setToolTip("Previous Year")
         self.prev_year_btn.setCursor(Qt.PointingHandCursor)
         self.prev_year_btn.setStyleSheet(nav_btn_style)
         self.prev_year_btn.clicked.connect(lambda: self._shift_year(-1))
 
         self.prev_month_btn = QPushButton("‹")
+        self.prev_month_btn.setFixedSize(28, 28)
         self.prev_month_btn.setToolTip("Previous Month")
         self.prev_month_btn.setCursor(Qt.PointingHandCursor)
         self.prev_month_btn.setStyleSheet(nav_btn_style)
         self.prev_month_btn.clicked.connect(lambda: self._shift_month(-1))
 
         self.title_btn = QPushButton()
+        self.title_btn.setFixedHeight(28)
+        self.title_btn.setMinimumWidth(145)
         self.title_btn.setCursor(Qt.PointingHandCursor)
         self.title_btn.setToolTip("Click to choose month")
         self.title_btn.setStyleSheet("""
@@ -154,7 +168,9 @@ class _FintechCalendarPopup(QFrame):
                 border-radius: 6px;
                 font-size: 13px;
                 font-weight: 700;
-                padding: 4px 8px;
+                padding: 0px 10px;
+                margin: 0px;
+                min-height: 0px;
             }
             QPushButton:hover {
                 background-color: #1e293b;
@@ -164,12 +180,14 @@ class _FintechCalendarPopup(QFrame):
         self.title_btn.clicked.connect(self._toggle_month_grid)
 
         self.next_month_btn = QPushButton("›")
+        self.next_month_btn.setFixedSize(28, 28)
         self.next_month_btn.setToolTip("Next Month")
         self.next_month_btn.setCursor(Qt.PointingHandCursor)
         self.next_month_btn.setStyleSheet(nav_btn_style)
         self.next_month_btn.clicked.connect(lambda: self._shift_month(1))
 
         self.next_year_btn = QPushButton("»")
+        self.next_year_btn.setFixedSize(28, 28)
         self.next_year_btn.setToolTip("Next Year")
         self.next_year_btn.setCursor(Qt.PointingHandCursor)
         self.next_year_btn.setStyleSheet(nav_btn_style)
@@ -177,9 +195,7 @@ class _FintechCalendarPopup(QFrame):
 
         nav_lay.addWidget(self.prev_year_btn)
         nav_lay.addWidget(self.prev_month_btn)
-        nav_lay.addStretch(1)
-        nav_lay.addWidget(self.title_btn)
-        nav_lay.addStretch(1)
+        nav_lay.addWidget(self.title_btn, stretch=1)
         nav_lay.addWidget(self.next_month_btn)
         nav_lay.addWidget(self.next_year_btn)
         root.addWidget(nav_bar)
@@ -212,6 +228,7 @@ class _FintechCalendarPopup(QFrame):
 
         # Month quick-picker page (3x4 grid inside same popup — no nested popup bug!)
         month_page = QWidget()
+        month_page.setStyleSheet("background-color: transparent;")
         m_grid = QGridLayout(month_page)
         m_grid.setContentsMargins(4, 8, 4, 8)
         m_grid.setSpacing(8)
@@ -245,7 +262,9 @@ class _FintechCalendarPopup(QFrame):
                 color: #2dd4bf;
                 border: 1px solid rgba(20, 184, 166, 0.35);
                 border-radius: 6px;
-                padding: 0 12px;
+                padding: 0px 12px;
+                margin: 0px;
+                min-height: 0px;
                 font-size: 11px;
                 font-weight: 700;
             }
@@ -259,7 +278,7 @@ class _FintechCalendarPopup(QFrame):
         footer.addStretch()
 
         self.footer_lbl = QLabel()
-        self.footer_lbl.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600;")
+        self.footer_lbl.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600; background: transparent; border: none;")
         footer.addWidget(self.footer_lbl)
         root.addLayout(footer)
 
@@ -289,6 +308,9 @@ class _FintechCalendarPopup(QFrame):
                     color: {'#090d16' if is_curr else '#e2e8f0'};
                     border: 1px solid {'#2dd4bf' if is_curr else '#1e293b'};
                     border-radius: 8px;
+                    padding: 0px;
+                    margin: 0px;
+                    min-height: 0px;
                     font-size: 12px;
                     font-weight: 700;
                 }}

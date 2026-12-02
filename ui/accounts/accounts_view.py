@@ -12,6 +12,7 @@ from core.accounting_service import AccountService
 from core.events import AppEvents
 from core.financial_utils import format_inr, inr_to_paise
 from config.constants import AccountType
+from ui.dialog_helper import fit_dialog_to_screen, wire_refresh_button
 from ui.table_helper import configure_fintech_table, ACCOUNTS_WIDTHS
 
 class AccountCreateDialog(QDialog):
@@ -20,7 +21,7 @@ class AccountCreateDialog(QDialog):
         self.account = account
         self.is_edit = account is not None
         self.setWindowTitle("Edit Account / Card" if self.is_edit else "Add Bank Account / Card / Wallet")
-        self.setFixedSize(400, 380)
+        fit_dialog_to_screen(self, 440, 410, min_w=380, min_h=340)
         self.init_ui()
         if self.is_edit:
             self.name_input.setText(self.account.name or "")
@@ -115,7 +116,7 @@ class TransferDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Internal Fund Transfer")
-        self.setFixedSize(400, 360)
+        fit_dialog_to_screen(self, 440, 390, min_w=380, min_h=330)
         self.init_ui()
 
     def init_ui(self):
@@ -251,7 +252,7 @@ class AccountsView(QWidget):
         footer.addStretch()
 
         refresh_btn = QPushButton("Refresh")
-        refresh_btn.clicked.connect(self.load_accounts)
+        wire_refresh_button(refresh_btn, self.refresh)
         footer.addWidget(refresh_btn)
         layout.addLayout(footer)
 

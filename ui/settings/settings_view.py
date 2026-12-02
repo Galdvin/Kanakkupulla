@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from core.settings_service import SettingsService
 from core.backup_service import BackupService
+from ui.dialog_helper import wire_refresh_button
 from ui.table_helper import configure_fintech_table, BACKUP_WIDTHS
 
 class SettingsView(QWidget):
@@ -135,7 +136,7 @@ class SettingsView(QWidget):
 
         refresh_btn = QPushButton("↻ Refresh List")
         refresh_btn.setStyleSheet("background-color: #334155; color: #f8fafc; padding: 10px 16px; border-radius: 6px;")
-        refresh_btn.clicked.connect(self.load_backups_list)
+        wire_refresh_button(refresh_btn, self.load_backups_list, "↻ Refresh List")
         act_row.addWidget(refresh_btn)
         lay.addLayout(act_row)
 

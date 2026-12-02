@@ -17,6 +17,7 @@ from core.accounting_service import AccountService
 from core.attachment_service import AttachmentService
 from core.financial_utils import inr_to_paise
 from config.constants import ExpenseKind
+from ui.dialog_helper import fit_dialog_to_screen
 from ui.widgets.datepicker import FintechDatePicker
 
 
@@ -30,8 +31,7 @@ class ExpenseEntryDialog(QDialog):
         action_word = "Edit" if self.is_edit else "Add"
         kind_name = "Occasional Expense" if expense_kind == ExpenseKind.OCCASIONAL.value else "Daily Expense"
         self.setWindowTitle(f"{action_word} {kind_name}")
-        self.resize(660, 740)
-        self.setMinimumSize(580, 620)
+        fit_dialog_to_screen(self, 700, 580, min_w=560, min_h=440)
         self.setStyleSheet("""
             QDialog {
                 background-color: #0b1120;

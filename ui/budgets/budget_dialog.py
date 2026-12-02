@@ -15,6 +15,7 @@ from core.category_service import CategoryService
 from core.family_service import FamilyService
 from core.budget_service import BudgetService
 from ui.table_helper import configure_fintech_table, BUDGET_CATEGORY_WIDTHS
+from ui.dialog_helper import fit_dialog_to_screen, make_dialog_scroll_area
 from ui.widgets.datepicker import FintechDatePicker
 
 
@@ -22,8 +23,7 @@ class BudgetDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Create New Budget")
-        self.resize(620, 720)
-        self.setMinimumSize(560, 640)
+        fit_dialog_to_screen(self, 620, 580, min_w=520, min_h=440)
         self.setStyleSheet("""
             QDialog { background-color: #0a0f1d; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; }
             QLabel { color: #94a3b8; font-size: 13px; font-weight: 600; }
@@ -35,14 +35,14 @@ class BudgetDialog(QDialog):
             QLineEdit:focus, QComboBox:focus { border: 1px solid #14b8a6; background-color: #0d1322; }
         """)
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(14)
-        layout.setContentsMargins(24, 20, 24, 20)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setSpacing(12)
+        outer_layout.setContentsMargins(20, 18, 20, 18)
 
-        # Header Title
+        # Header Title (Pinned top)
         header_wrap = QWidget()
         header_layout = QVBoxLayout(header_wrap)
-        header_layout.setContentsMargins(0, 0, 0, 4)
+        header_layout.setContentsMargins(4, 0, 4, 2)
         header_layout.setSpacing(2)
 
         title_lbl = QLabel("🎯 Create New Budget")
@@ -52,7 +52,12 @@ class BudgetDialog(QDialog):
         sub_lbl = QLabel("Define spending caps and optional category breakdown limits")
         sub_lbl.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
         header_layout.addWidget(sub_lbl)
-        layout.addWidget(header_wrap)
+        outer_layout.addWidget(header_wrap)
+
+        form_body = QWidget()
+        layout = QVBoxLayout(form_body)
+        layout.setSpacing(12)
+        layout.setContentsMargins(4, 4, 6, 4)
 
         # Name
         layout.addWidget(QLabel("Budget Name *"))
@@ -132,11 +137,14 @@ class BudgetDialog(QDialog):
         self.category_table = QTableWidget()
         self.category_table.setColumnCount(2)
         self.category_table.setHorizontalHeaderLabels(["Category", "Allocated (₹)"])
+        self.category_table.setMinimumHeight(210)
         configure_fintech_table(self.category_table, stretch_col=0, col_widths=BUDGET_CATEGORY_WIDTHS)
         self.populate_categories()
         layout.addWidget(self.category_table)
 
-        # Buttons
+        outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
+
+        # Buttons (Pinned bottom)
         btn_layout = QHBoxLayout()
         cancel_btn = QPushButton("Cancel")
         cancel_btn.setFixedHeight(40)
@@ -177,7 +185,7 @@ class BudgetDialog(QDialog):
         btn_layout.addStretch()
         btn_layout.addWidget(cancel_btn)
         btn_layout.addWidget(save_btn)
-        layout.addLayout(btn_layout)
+        outer_layout.addLayout(btn_layout)
 
         # Initial default budget name
         month_name = first_of_month.strftime("%B")
