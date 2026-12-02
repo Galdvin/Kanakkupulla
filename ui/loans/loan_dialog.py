@@ -52,7 +52,14 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QTextEdi
 }
 QComboBox::drop-down {
     border: none;
-    width: 24px;
+    width: 26px;
+}
+QComboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid #94a3b8;
 }
 QComboBox QAbstractItemView {
     background-color: #111827;

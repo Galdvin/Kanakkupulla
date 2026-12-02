@@ -106,14 +106,14 @@ RECURRING_WIDTHS = {
 }
 
 PLANNING_WIDTHS = {
-    0: 120,  # Month
-    1: 135,  # Projected Inflow
-    2: 135,  # Fixed Obligations
-    3: 135,  # Variable Expenses
-    4: 135,  # Total Outflow
-    5: 150,  # Net Surplus / Savings
-    6: 165,  # Projected Bank Balance
-    7: 115,  # Savings Rate
+    0: 95,   # Month
+    1: 158,  # Projected Income
+    2: 158,  # Fixed Obligations
+    3: 162,  # Variable Expenses
+    4: 136,  # Total Outflow
+    5: 125,  # Net Surplus
+    6: 164,  # Projected Balance
+    7: 122,  # Savings Rate
 }
 
 USERS_WIDTHS = {
@@ -138,18 +138,18 @@ BUDGET_CATEGORY_WIDTHS = {
 }
 
 REPORTS_CAT_WIDTHS = {
-    0: 200,  # Category (Stretch)
-    1: 95,   # Count
-    2: 140,  # Total (₹)
-    3: 95,   # Share
+    0: 165,  # Category (Stretch)
+    1: 68,   # Count
+    2: 112,  # Total (₹)
+    3: 75,   # Share
 }
 
 REPORTS_MEMBER_WIDTHS = {
-    0: 180,  # Member (Stretch)
-    1: 120,  # Role
-    2: 140,  # Paid (₹)
-    3: 140,  # Benefited (₹)
-    4: 140,  # Net (₹)
+    0: 140,  # Member (Stretch)
+    1: 82,   # Role
+    2: 102,  # Paid (₹)
+    3: 118,  # Benefited (₹)
+    4: 102,  # Net (₹)
 }
 
 
