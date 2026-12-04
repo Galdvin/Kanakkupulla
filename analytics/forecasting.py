@@ -66,18 +66,22 @@ class ForecastingEngine:
                 total_90d_paise = sum(t.amount_paise for t in recent_expenses)
                 monthly_variable_paise = total_90d_paise // 3
             else:
-                # Fallback to sum of monthly fixed obligations if no transactions yet
-                monthly_variable_paise = 3000000 # Default ₹30,000 baseline
+                monthly_variable_paise = 0
 
             total_monthly_burn_paise = monthly_emi_paise + monthly_recurring_paise + monthly_variable_paise
 
             if total_monthly_burn_paise > 0:
                 runway_months = round(total_liquid_paise / total_monthly_burn_paise, 1)
-            else:
+            elif total_liquid_paise > 0:
                 runway_months = 99.0
+            else:
+                runway_months = 0.0
 
             # Health classification
-            if runway_months < 3.0:
+            if total_liquid_paise == 0 and total_monthly_burn_paise == 0:
+                health_status = "No Data Recorded"
+                health_color = "#64748b"
+            elif runway_months < 3.0:
                 health_status = "Critical (Under 3 Months)"
                 health_color = "#f43f5e" # Rose/Red
             elif runway_months < 6.0:
@@ -134,7 +138,7 @@ class ForecastingEngine:
                 if income_txns:
                     base_income_paise = sum(t.amount_paise for t in income_txns) // 3
                 else:
-                    base_income_paise = int(round(runway_info["total_monthly_burn_paise"] * 1.3))
+                    base_income_paise = 0
         finally:
             db.close()
 

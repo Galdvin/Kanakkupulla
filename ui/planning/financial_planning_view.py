@@ -137,28 +137,28 @@ class FinancialPlanningView(QWidget):
             }
         """)
         assump_lay = QHBoxLayout(assumptions_frame)
-        assump_lay.setContentsMargins(14, 8, 14, 8)
-        assump_lay.setSpacing(12)
+        assump_lay.setContentsMargins(12, 8, 12, 8)
+        assump_lay.setSpacing(8)
 
         # Inflation input
-        assump_lay.addWidget(QLabel("Annual Inflation (%):"))
+        assump_lay.addWidget(QLabel("Inflation (%):"))
         self.inflation_spin = QDoubleSpinBox()
         self.inflation_spin.setRange(0.0, 30.0)
         self.inflation_spin.setValue(6.0)
         self.inflation_spin.setSingleStep(0.5)
         self.inflation_spin.setFixedHeight(32)
-        self.inflation_spin.setMinimumWidth(86)
+        self.inflation_spin.setMinimumWidth(78)
         self.inflation_spin.setStyleSheet(PLANNING_SPIN_STYLE)
         assump_lay.addWidget(self.inflation_spin)
 
         # Income Growth input
-        assump_lay.addWidget(QLabel("Income Growth (%):"))
+        assump_lay.addWidget(QLabel("Growth (%):"))
         self.growth_spin = QDoubleSpinBox()
         self.growth_spin.setRange(0.0, 40.0)
         self.growth_spin.setValue(8.0)
         self.growth_spin.setSingleStep(0.5)
         self.growth_spin.setFixedHeight(32)
-        self.growth_spin.setMinimumWidth(86)
+        self.growth_spin.setMinimumWidth(78)
         self.growth_spin.setStyleSheet(PLANNING_SPIN_STYLE)
         assump_lay.addWidget(self.growth_spin)
 
@@ -167,7 +167,7 @@ class FinancialPlanningView(QWidget):
         self.income_input = QLineEdit()
         self.income_input.setPlaceholderText("Auto from history")
         self.income_input.setFixedHeight(32)
-        self.income_input.setFixedWidth(140)
+        self.income_input.setFixedWidth(125)
         self.income_input.setStyleSheet("""
             QLineEdit {
                 background-color: #1e293b;
@@ -192,7 +192,7 @@ class FinancialPlanningView(QWidget):
                 color: white;
                 font-weight: 700;
                 font-size: 12px;
-                padding: 0 16px;
+                padding: 0 12px;
                 border-radius: 6px;
                 border: none;
             }
@@ -200,6 +200,25 @@ class FinancialPlanningView(QWidget):
         """)
         recalc_btn.clicked.connect(self.load_data)
         assump_lay.addWidget(recalc_btn)
+
+        reset_btn = QPushButton("↺ Reset")
+        reset_btn.setFixedHeight(32)
+        reset_btn.setCursor(Qt.PointingHandCursor)
+        reset_btn.setToolTip("Reset simulation inputs to defaults and reload from database")
+        reset_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #1e293b;
+                color: #cbd5e1;
+                font-weight: 600;
+                font-size: 12px;
+                padding: 0 12px;
+                border-radius: 6px;
+                border: 1px solid #334155;
+            }
+            QPushButton:hover { background-color: #334155; color: #ffffff; }
+        """)
+        reset_btn.clicked.connect(self.reset_simulation)
+        assump_lay.addWidget(reset_btn)
 
         self.layout.addWidget(assumptions_frame)
 
@@ -236,6 +255,12 @@ class FinancialPlanningView(QWidget):
         AppEvents.data_changed.connect(self.load_data)
 
     def refresh(self):
+        self.load_data()
+
+    def reset_simulation(self):
+        self.inflation_spin.setValue(6.0)
+        self.growth_spin.setValue(8.0)
+        self.income_input.clear()
         self.load_data()
 
     def load_data(self):

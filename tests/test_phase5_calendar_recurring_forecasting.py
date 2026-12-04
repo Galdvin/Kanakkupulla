@@ -176,6 +176,27 @@ def test_financial_calendar_aggregation(test_setup):
 def test_cash_runway_and_12_month_forecasting(test_setup):
     """Verify cash runway buffer calculation, health status, and 12-month forward simulation."""
     data = test_setup
+    today = date.today()
+
+    # Record a baseline recent expense so historical burn rate > 0
+    db = SessionLocal()
+    try:
+        t_exp = FinancialTransaction(
+            title="Monthly Household Living",
+            transaction_type=TransactionType.EXPENSE.value,
+            expense_kind="Daily",
+            amount_paise=4500000, # ₹45,000 across 90 days -> ₹15,000/mo
+            transaction_date=today,
+            account_id=data["account_id"],
+            paid_by_member_id=data["member_id"],
+            expense_for_member_id=data["member_id"],
+            created_by_user_id=data["user_id"],
+            payment_method="UPI"
+        )
+        db.add(t_exp)
+        db.commit()
+    finally:
+        db.close()
 
     # 1. Runway Calculation
     runway = ForecastingEngine.get_cash_runway()
@@ -200,3 +221,25 @@ def test_cash_runway_and_12_month_forecasting(test_setup):
     assert p12["projected_income_paise"] > p1["projected_income_paise"] # Income growth
     assert p12["variable_expenses_paise"] > p1["variable_expenses_paise"] # Inflation increase
     assert sim["final_projected_cash_paise"] > 0
+
+
+def test_empty_db_no_dummy_forecasting():
+    """Verify cleared/empty DB returns zeroed runway burn and projections instead of dummy baselines."""
+    db = SessionLocal()
+    try:
+        for acc in db.query(Account).all():
+            acc.is_active = False
+        db.commit()
+    finally:
+        db.close()
+
+    runway = ForecastingEngine.get_cash_runway()
+    assert runway["total_liquid_paise"] == 0
+    assert runway["monthly_variable_paise"] == 0
+    assert runway["total_monthly_burn_paise"] == 0
+    assert runway["runway_months"] == 0.0
+
+    sim = ForecastingEngine.project_12_month_cashflow()
+    assert sim["assumed_monthly_income_paise"] == 0
+    assert len(sim["monthly_projections"]) == 12
+    assert all(p["projected_income_paise"] == 0 and p["total_expenses_paise"] == 0 for p in sim["monthly_projections"])
