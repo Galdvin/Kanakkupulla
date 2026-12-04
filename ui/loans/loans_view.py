@@ -6,14 +6,18 @@ and amortization progress.
 from typing import Optional
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QComboBox, QScrollArea, QFrame, QProgressBar, QMessageBox
+    QComboBox, QScrollArea, QFrame, QProgressBar, QMessageBox,
+    QTableWidget, QTableWidgetItem
 )
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont
 from core.loan_service import LoanService
 from core.family_service import FamilyService
+from core.events import AppEvents
 from config.constants import LoanStatus
 from ui.loans.loan_dialog import LoanDialog, LoanPaymentDialog
 from ui.dialog_helper import make_kpi_card
+from ui.table_helper import configure_fintech_table
 
 class LoansView(QWidget):
     def __init__(self, parent=None):
@@ -92,6 +96,7 @@ class LoansView(QWidget):
         self.scroll_area.setWidget(self.cards_container)
         self.layout.addWidget(self.scroll_area)
 
+        AppEvents.data_changed.connect(self.load_data)
         self.load_data()
 
     def open_add_dialog(self):
@@ -133,13 +138,13 @@ class LoansView(QWidget):
             self.cards_layout.addWidget(empty_lbl)
             return
 
-        for l in loans:
-            self._add_loan_card(l)
+        for idx, l in enumerate(loans):
+            self._add_loan_card(l, expanded_by_default=(idx == 0))
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
         self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
 
-    def _add_loan_card(self, loan):
+    def _add_loan_card(self, loan, expanded_by_default: bool = True):
         card = QFrame()
         card.setObjectName("loanCard")
         card.setStyleSheet("""
@@ -245,6 +250,243 @@ class LoansView(QWidget):
             note_lbl = QLabel(f"Note: {loan.notes}")
             note_lbl.setStyleSheet("color: #64748b; font-size: 12px; font-style: italic;")
             lay.addWidget(note_lbl)
+
+        # Ledger & Schedule Summary Strip
+        ledger_data = LoanService.get_loan_ledger_and_schedule(loan.id)
+        sched_summary = ledger_data.get("summary", {})
+        history_rows = ledger_data.get("payment_history", [])
+        schedule_rows = ledger_data.get("schedule", [])
+
+        paid_cnt = sched_summary.get("paid_count", 0)
+        overdue_cnt = sched_summary.get("overdue_count", 0)
+        pending_cnt = sched_summary.get("pending_count", 0)
+        excess_paise = sched_summary.get("total_excess_paise", 0)
+
+        strip_row = QHBoxLayout()
+        strip_row.setSpacing(8)
+
+        def _make_pill(text: str, bg: str, fg: str, obj_name: str) -> QLabel:
+            lbl = QLabel(text)
+            lbl.setObjectName(obj_name)
+            lbl.setStyleSheet(
+                f"QLabel#{obj_name} {{ background-color: {bg}; color: {fg}; "
+                "padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; }"
+            )
+            return lbl
+
+        strip_row.addWidget(_make_pill(f"✓ Paid EMIs: {paid_cnt}", "#064e3b", "#34d399", "paidPill"))
+        if overdue_cnt > 0:
+            strip_row.addWidget(_make_pill(f"⚠ Overdue: {overdue_cnt}", "#881337", "#fb7185", "overduePill"))
+        else:
+            strip_row.addWidget(_make_pill("Overdue: 0", "#0f172a", "#94a3b8", "overduePill"))
+        strip_row.addWidget(_make_pill(f"⏳ Pending: {pending_cnt}", "#1e293b", "#fbbf24", "pendingPill"))
+        if excess_paise > 0:
+            strip_row.addWidget(_make_pill(f"Excess → Principal: ₹{excess_paise / 100:,.2f}", "#0c4a6e", "#38bdf8", "excessPill"))
+
+        strip_row.addStretch()
+
+        toggle_btn = QPushButton("▾ Schedule & History" if expanded_by_default else "▸ Schedule & History")
+        toggle_btn.setCheckable(True)
+        toggle_btn.setChecked(expanded_by_default)
+        toggle_btn.setCursor(Qt.PointingHandCursor)
+        toggle_btn.setStyleSheet(
+            "QPushButton { background-color: #0f172a; color: #38bdf8; border: 1px solid #334155; "
+            "border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; min-height: 0px; }"
+            "QPushButton:hover { background-color: #1e293b; }"
+        )
+        strip_row.addWidget(toggle_btn)
+        lay.addLayout(strip_row)
+
+        # Expandable Panel: Paid EMI History + Full Repayment Schedule
+        details_panel = QFrame()
+        details_panel.setObjectName("loanScheduleBox")
+        details_panel.setStyleSheet("""
+            QFrame#loanScheduleBox {
+                background-color: #0b1120;
+                border: 1px solid #334155;
+                border-radius: 8px;
+            }
+            QFrame#loanScheduleBox QLabel {
+                border: none; padding: 0px; background: transparent;
+            }
+        """)
+        details_lay = QVBoxLayout(details_panel)
+        details_lay.setContentsMargins(12, 10, 12, 12)
+        details_lay.setSpacing(10)
+
+        # --- Section 1: Paid EMI History ---
+        hist_hdr = QLabel(f"Paid EMI History ({len(history_rows)} payment{'s' if len(history_rows) != 1 else ''})")
+        hist_hdr.setStyleSheet("font-size: 13px; font-weight: 700; color: #34d399;")
+        details_lay.addWidget(hist_hdr)
+
+        if not history_rows:
+            no_hist = QLabel("No EMI payments recorded yet. Click 'Pay EMI' to record regular or excess payments.")
+            no_hist.setStyleSheet("color: #64748b; font-size: 12px; font-style: italic;")
+            details_lay.addWidget(no_hist)
+        else:
+            hist_table = QTableWidget()
+            hist_table.setColumnCount(8)
+            hist_table.setHorizontalHeaderLabels([
+                "#", "Payment Date", "Paid (₹)", "Principal (₹)",
+                "Interest (₹)", "Excess → Prin (₹)", "Balance Principal (₹)", "Mode / Ref"
+            ])
+            hist_table.setSelectionBehavior(QTableWidget.SelectRows)
+            hist_table.setEditTriggers(QTableWidget.NoEditTriggers)
+            hist_table.setStyleSheet("QTableWidget::item { padding: 4px 8px; }")
+            hist_widths = {0: 45, 1: 105, 2: 110, 3: 110, 4: 105, 5: 130, 6: 145, 7: 150}
+            configure_fintech_table(hist_table, stretch_col=7, col_widths=hist_widths, row_height=34, header_height=36, min_col_width=45)
+
+            hist_table.setRowCount(len(history_rows))
+            # Show latest payment first for quick visibility
+            for r_idx, h in enumerate(reversed(history_rows)):
+                idx_item = QTableWidgetItem(f"#{h['index']}")
+                idx_item.setTextAlignment(Qt.AlignCenter)
+                hist_table.setItem(r_idx, 0, idx_item)
+
+                hist_table.setItem(r_idx, 1, QTableWidgetItem(h["payment_date"].strftime("%d-%m-%Y")))
+
+                amt_it = QTableWidgetItem(f"₹{h['amount_paise'] / 100:,.2f}")
+                amt_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                hist_table.setItem(r_idx, 2, amt_it)
+
+                prin_it = QTableWidgetItem(f"₹{h['principal_paise'] / 100:,.2f}")
+                prin_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                prin_it.setForeground(QColor("#34d399"))
+                hist_table.setItem(r_idx, 3, prin_it)
+
+                intr_it = QTableWidgetItem(f"₹{h['interest_paise'] / 100:,.2f}")
+                intr_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                intr_it.setForeground(QColor("#94a3b8"))
+                hist_table.setItem(r_idx, 4, intr_it)
+
+                ex_str = f"+₹{h['excess_paise'] / 100:,.2f}" if h["excess_paise"] > 0 else "-"
+                if h["is_prepayment"] and h["excess_paise"] > 0:
+                    ex_str += " (Prepay)"
+                ex_it = QTableWidgetItem(ex_str)
+                ex_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if h["excess_paise"] > 0:
+                    ex_it.setForeground(QColor("#38bdf8"))
+                hist_table.setItem(r_idx, 5, ex_it)
+
+                bal_it = QTableWidgetItem(f"₹{h['balance_principal_paise'] / 100:,.2f}")
+                bal_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                bold_f = QFont()
+                bold_f.setBold(True)
+                bal_it.setFont(bold_f)
+                bal_it.setForeground(QColor("#f8fafc"))
+                hist_table.setItem(r_idx, 6, bal_it)
+
+                mode_ref = h["payment_method"]
+                if h["reference"] and h["reference"] != "-":
+                    mode_ref = f"{mode_ref} ({h['reference']})"
+                hist_table.setItem(r_idx, 7, QTableWidgetItem(mode_ref))
+
+            visible_hist_rows = min(4, len(history_rows))
+            hist_table.setFixedHeight(38 + visible_hist_rows * 34 + 6)
+            details_lay.addWidget(hist_table)
+
+        # --- Section 2: Repayment Schedule ---
+        sched_bar = QHBoxLayout()
+        sched_hdr = QLabel(
+            f"Repayment Schedule ({len(schedule_rows)} EMIs  •  {paid_cnt} Paid, {overdue_cnt} Overdue, {pending_cnt} Pending)"
+        )
+        sched_hdr.setStyleSheet("font-size: 13px; font-weight: 700; color: #38bdf8;")
+        sched_bar.addWidget(sched_hdr)
+        sched_bar.addStretch()
+
+        filter_combo = QComboBox()
+        filter_combo.addItem("All Installments", "ALL")
+        filter_combo.addItem(f"Paid ({paid_cnt})", "PAID")
+        filter_combo.addItem(f"Overdue ({overdue_cnt})", "OVERDUE")
+        filter_combo.addItem(f"Pending ({pending_cnt})", "PENDING")
+        filter_combo.setStyleSheet(
+            "QComboBox { background-color: #111827; border: 1px solid #334155; border-radius: 6px; "
+            "padding: 3px 10px; color: #f8fafc; font-size: 11px; min-height: 24px; }"
+        )
+        sched_bar.addWidget(filter_combo)
+        details_lay.addLayout(sched_bar)
+
+        sched_table = QTableWidget()
+        sched_table.setColumnCount(9)
+        sched_table.setHorizontalHeaderLabels([
+            "EMI #", "Due Date", "EMI Due (₹)", "Principal (₹)",
+            "Interest (₹)", "Excess Paid (₹)", "Balance Principal (₹)", "Status", "Paid Date"
+        ])
+        sched_table.setSelectionBehavior(QTableWidget.SelectRows)
+        sched_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        sched_table.setStyleSheet("QTableWidget::item { padding: 4px 8px; }")
+        sched_widths = {0: 60, 1: 100, 2: 110, 3: 110, 4: 105, 5: 120, 6: 145, 7: 95, 8: 100}
+        configure_fintech_table(sched_table, stretch_col=6, col_widths=sched_widths, row_height=34, header_height=36, min_col_width=55)
+        sched_table.setFixedHeight(250)
+
+        def populate_schedule(status_filter: str = "ALL"):
+            rows = schedule_rows if status_filter == "ALL" else [r for r in schedule_rows if r["status"] == status_filter]
+            sched_table.setUpdatesEnabled(False)
+            sched_table.setRowCount(len(rows))
+            bold_font = QFont()
+            bold_font.setBold(True)
+            for r_idx, s in enumerate(rows):
+                no_it = QTableWidgetItem(f"#{s['installment_no']}")
+                no_it.setTextAlignment(Qt.AlignCenter)
+                sched_table.setItem(r_idx, 0, no_it)
+
+                sched_table.setItem(r_idx, 1, QTableWidgetItem(s["due_date"].strftime("%d-%m-%Y")))
+
+                emi_it = QTableWidgetItem(f"₹{s['emi_due_paise'] / 100:,.2f}")
+                emi_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                sched_table.setItem(r_idx, 2, emi_it)
+
+                p_it = QTableWidgetItem(f"₹{s['principal_paise'] / 100:,.2f}")
+                p_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                sched_table.setItem(r_idx, 3, p_it)
+
+                i_it = QTableWidgetItem(f"₹{s['interest_paise'] / 100:,.2f}")
+                i_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                sched_table.setItem(r_idx, 4, i_it)
+
+                ex_str = f"+₹{s['excess_paise'] / 100:,.2f}" if s["excess_paise"] > 0 else "-"
+                ex_it = QTableWidgetItem(ex_str)
+                ex_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if s["excess_paise"] > 0:
+                    ex_it.setForeground(QColor("#38bdf8"))
+                    ex_it.setFont(bold_font)
+                sched_table.setItem(r_idx, 5, ex_it)
+
+                b_it = QTableWidgetItem(f"₹{s['balance_principal_paise'] / 100:,.2f}")
+                b_it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                b_it.setFont(bold_font)
+                b_it.setForeground(QColor("#f8fafc"))
+                sched_table.setItem(r_idx, 6, b_it)
+
+                st_it = QTableWidgetItem(s["status"])
+                st_it.setTextAlignment(Qt.AlignCenter)
+                st_it.setFont(bold_font)
+                if s["status"] == "PAID":
+                    st_it.setForeground(QColor("#10b981"))
+                elif s["status"] == "OVERDUE":
+                    st_it.setForeground(QColor("#f43f5e"))
+                else:
+                    st_it.setForeground(QColor("#fbbf24"))
+                sched_table.setItem(r_idx, 7, st_it)
+
+                pd_str = s["paid_date"].strftime("%d-%m-%Y") if s["paid_date"] else "-"
+                pd_it = QTableWidgetItem(pd_str)
+                pd_it.setTextAlignment(Qt.AlignCenter)
+                sched_table.setItem(r_idx, 8, pd_it)
+            sched_table.setUpdatesEnabled(True)
+
+        populate_schedule("ALL")
+        filter_combo.currentIndexChanged.connect(lambda _: populate_schedule(filter_combo.currentData()))
+        details_lay.addWidget(sched_table)
+
+        details_panel.setVisible(expanded_by_default)
+
+        def on_toggle(checked: bool):
+            details_panel.setVisible(checked)
+            toggle_btn.setText("▾ Schedule & History" if checked else "▸ Schedule & History")
+
+        toggle_btn.toggled.connect(on_toggle)
+        lay.addWidget(details_panel)
 
         self.cards_layout.addWidget(card)
 

@@ -111,3 +111,77 @@ def test_loan_emi_calculation_and_payment():
     assert pay_ok is True
     updated_loan = [l for l in LoanService.get_all_loans() if l.id == loan.id][0]
     assert updated_loan.outstanding_principal_paise < 50000000
+
+
+def test_loan_schedule_overdue_pending_and_excess_principal():
+    ok, _, loan = LoanService.create_loan(
+        loan_name="Home Loan Test",
+        lender="Repco Finance",
+        principal_amount_paise=250000000, # ₹25,00,000
+        interest_rate_percent=8.7,
+        loan_start_date=date(2026, 9, 10),
+        tenure_months=300,
+        emi_due_day=10,
+    )
+    assert ok is True
+
+    _, _, pay_acc = AccountService.create_account("HDFC Savings", AccountType.SAVINGS.value, 50000000)
+
+    # Pay EMI #1 with excess payment (+₹5,00,000 -> total 25,20,729 paise -> prin ₹7,082.29)
+    excess_total_paise = loan.emi_amount_paise + 473856
+    pay_ok, msg = LoanService.record_emi_payment(
+        loan_id=loan.id,
+        amount_paise=excess_total_paise,
+        payment_date=date(2026, 10, 10),
+        account_id=pay_acc.id,
+        payment_method="Auto Debit / ECS",
+        reference="UTR-OCT-01",
+    )
+    assert pay_ok is True, msg
+
+    # Evaluate schedule as of 2026-12-04: Oct 10 is PAID, Nov 10 is OVERDUE, Dec 10 onward is PENDING
+    data = LoanService.get_loan_ledger_and_schedule(loan.id, as_of_date=date(2026, 12, 4))
+    history = data["payment_history"]
+    schedule = data["schedule"]
+    summary = data["summary"]
+
+    assert len(history) == 1
+    assert history[0]["excess_paise"] == 473856
+    assert history[0]["principal_paise"] > (loan.emi_amount_paise - history[0]["interest_paise"])
+    assert history[0]["balance_principal_paise"] == 250000000 - history[0]["principal_paise"]
+
+    assert schedule[0]["installment_no"] == 1
+    assert schedule[0]["due_date"] == date(2026, 10, 10)
+    assert schedule[0]["status"] == "PAID"
+    assert schedule[0]["excess_paise"] == 473856
+    assert schedule[0]["balance_principal_paise"] == history[0]["balance_principal_paise"]
+
+    assert schedule[1]["installment_no"] == 2
+    assert schedule[1]["due_date"] == date(2026, 11, 10)
+    assert schedule[1]["status"] == "OVERDUE"
+
+    assert schedule[2]["installment_no"] == 3
+    assert schedule[2]["due_date"] == date(2026, 12, 10)
+    assert schedule[2]["status"] == "PENDING"
+
+    assert summary["paid_count"] == 1
+    assert summary["overdue_count"] == 1
+    assert summary["total_excess_paise"] == 473856
+
+    # Record pure principal prepayment (100% reduces principal, 0 interest)
+    prepay_ok, _ = LoanService.record_emi_payment(
+        loan_id=loan.id,
+        amount_paise=1000000, # ₹10,000 extra prepayment
+        payment_date=date(2026, 10, 20),
+        account_id=pay_acc.id,
+        is_prepayment=True,
+    )
+    assert prepay_ok is True
+    data2 = LoanService.get_loan_ledger_and_schedule(loan.id, as_of_date=date(2026, 12, 4))
+    assert len(data2["payment_history"]) == 2
+    assert data2["payment_history"][1]["is_prepayment"] is True
+    assert data2["payment_history"][1]["interest_paise"] == 0
+    assert data2["payment_history"][1]["principal_paise"] == 1000000
+    assert data2["summary"]["paid_count"] == 1 # Prepayment did not consume Nov EMI slot
+    assert data2["summary"]["overdue_count"] == 1
+    assert data2["summary"]["balance_principal_paise"] == history[0]["balance_principal_paise"] - 1000000

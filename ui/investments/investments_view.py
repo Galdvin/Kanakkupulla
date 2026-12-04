@@ -101,8 +101,9 @@ class InvestmentsView(QWidget):
         ])
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        inv_widths = {0: 190, 1: 130, 2: 130, 3: 140, 4: 140, 5: 130, 6: 130, 7: 100}
-        configure_fintech_table(self.table, stretch_col=0, col_widths=inv_widths)
+        self.table.setStyleSheet("QTableWidget::item { padding: 4px 10px; }")
+        inv_widths = {0: 160, 1: 120, 2: 130, 3: 140, 4: 155, 5: 165, 6: 135, 7: 132}
+        configure_fintech_table(self.table, stretch_col=0, col_widths=inv_widths, row_height=42)
         self.layout.addWidget(self.table)
 
         self.load_data()
@@ -200,16 +201,21 @@ class InvestmentsView(QWidget):
             # Actions Widget
             action_widget = QWidget()
             a_lay = QHBoxLayout(action_widget)
-            a_lay.setContentsMargins(4, 2, 4, 2)
+            a_lay.setContentsMargins(0, 0, 0, 0)
             a_lay.setSpacing(6)
+            a_lay.setAlignment(Qt.AlignCenter)
 
             edit_btn = QPushButton("Valuate")
-            edit_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: white; padding: 3px 8px; border-radius: 4px; font-size: 11px; min-height: 0px; }")
+            edit_btn.setFixedHeight(26)
+            edit_btn.setMinimumWidth(68)
+            edit_btn.setCursor(Qt.PointingHandCursor)
+            edit_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: white; border: none; padding: 0px 10px; margin: 0px; border-radius: 4px; font-size: 11px; font-weight: 600; } QPushButton:hover { background-color: #0369a1; }")
             edit_btn.clicked.connect(lambda _, i_id=inv.id: self.open_valuation_dialog(i_id))
             a_lay.addWidget(edit_btn)
 
             del_btn = QPushButton("✕")
-            del_btn.setFixedSize(24, 24)
+            del_btn.setFixedSize(26, 26)
+            del_btn.setCursor(Qt.PointingHandCursor)
             del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; padding: 0px; margin: 0px; border-radius: 4px; font-weight: bold; font-size: 12px; } QPushButton:hover { background-color: #ef4444; color: white; }")
             del_btn.clicked.connect(lambda _, i_id=inv.id: self.delete_investment(i_id))
             a_lay.addWidget(del_btn)

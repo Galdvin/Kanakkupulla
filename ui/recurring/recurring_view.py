@@ -92,8 +92,9 @@ class RecurringView(QWidget):
         ])
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        rec_widths = {0: 190, 1: 105, 2: 115, 3: 130, 4: 135, 5: 145, 6: 155, 7: 105, 8: 100}
-        configure_fintech_table(self.table, stretch_col=0, col_widths=rec_widths)
+        self.table.setStyleSheet("QTableWidget::item { padding: 4px 10px; }")
+        rec_widths = {0: 150, 1: 90, 2: 100, 3: 110, 4: 115, 5: 125, 6: 130, 7: 85, 8: 132}
+        configure_fintech_table(self.table, stretch_col=0, col_widths=rec_widths, row_height=42)
         self.layout.addWidget(self.table)
 
         self.load_data()
@@ -202,16 +203,21 @@ class RecurringView(QWidget):
             # Actions
             action_widget = QWidget()
             a_lay = QHBoxLayout(action_widget)
-            a_lay.setContentsMargins(4, 2, 4, 2)
+            a_lay.setContentsMargins(0, 0, 0, 0)
             a_lay.setSpacing(6)
+            a_lay.setAlignment(Qt.AlignCenter)
 
             toggle_btn = QPushButton("Pause" if r.is_active else "Resume")
-            toggle_btn.setStyleSheet("QPushButton { background-color: #334155; color: #f8fafc; padding: 3px 8px; border-radius: 4px; font-size: 11px; min-height: 0px; }")
+            toggle_btn.setFixedHeight(26)
+            toggle_btn.setMinimumWidth(68)
+            toggle_btn.setCursor(Qt.PointingHandCursor)
+            toggle_btn.setStyleSheet("QPushButton { background-color: #334155; color: #f8fafc; border: none; padding: 0px 10px; margin: 0px; border-radius: 4px; font-size: 11px; font-weight: 600; } QPushButton:hover { background-color: #475569; }")
             toggle_btn.clicked.connect(lambda _, r_id=r.id: self.toggle_rule(r_id))
             a_lay.addWidget(toggle_btn)
 
             del_btn = QPushButton("✕")
-            del_btn.setFixedSize(24, 24)
+            del_btn.setFixedSize(26, 26)
+            del_btn.setCursor(Qt.PointingHandCursor)
             del_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; padding: 0px; margin: 0px; border-radius: 4px; font-weight: bold; font-size: 12px; } QPushButton:hover { background-color: #ef4444; color: white; }")
             del_btn.clicked.connect(lambda _, r_id=r.id: self.delete_rule(r_id))
             a_lay.addWidget(del_btn)

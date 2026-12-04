@@ -8,7 +8,7 @@ from datetime import date
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit,
     QComboBox, QDateEdit, QPushButton, QMessageBox, QTextEdit,
-    QSpinBox, QDoubleSpinBox, QFrame, QWidget
+    QSpinBox, QDoubleSpinBox, QFrame, QWidget, QCheckBox
 )
 from PySide6.QtCore import Qt, QDate
 from core.family_service import FamilyService
@@ -383,6 +383,11 @@ class LoanPaymentDialog(QDialog):
         self.amount_input.textChanged.connect(self.update_amortization_preview)
         layout.addWidget(self.amount_input)
 
+        self.prepay_checkbox = QCheckBox("Extra Principal Prepayment only (100% reduces Principal Balance, ₹0 interest)")
+        self.prepay_checkbox.setStyleSheet("color: #38bdf8; font-size: 12px; font-weight: 600;")
+        self.prepay_checkbox.stateChanged.connect(self.update_amortization_preview)
+        layout.addWidget(self.prepay_checkbox)
+
         # Source Account
         layout.addWidget(QLabel("Payment Account *"))
         self.account_combo = QComboBox()
@@ -432,11 +437,15 @@ class LoanPaymentDialog(QDialog):
         amort_lay.setSpacing(4)
         self.principal_split_lbl = QLabel("Principal Reduction: ₹0.00")
         self.principal_split_lbl.setStyleSheet("color: #10b981; font-weight: 700; font-size: 13px;")
+        self.excess_split_lbl = QLabel("Excess Principal Reduction: ₹0.00")
+        self.excess_split_lbl.setStyleSheet("color: #2dd4bf; font-weight: 600; font-size: 12px;")
+        self.excess_split_lbl.setVisible(False)
         self.interest_split_lbl = QLabel("Interest Expense: ₹0.00")
         self.interest_split_lbl.setStyleSheet("color: #f43f5e; font-weight: 700; font-size: 13px;")
-        self.new_balance_lbl = QLabel("New Outstanding Principal: ₹0.00")
+        self.new_balance_lbl = QLabel("New Balance Principal: ₹0.00")
         self.new_balance_lbl.setStyleSheet("color: #38bdf8; font-size: 12px; font-weight: 600;")
         amort_lay.addWidget(self.principal_split_lbl)
+        amort_lay.addWidget(self.excess_split_lbl)
         amort_lay.addWidget(self.interest_split_lbl)
         amort_lay.addWidget(self.new_balance_lbl)
         layout.addWidget(self.amort_box)
@@ -502,15 +511,28 @@ class LoanPaymentDialog(QDialog):
         except ValueError:
             amt_paise = 0
 
-        monthly_rate = (target_loan.interest_rate_percent / 100.0) / 12.0
-        interest_paise = int(round(target_loan.outstanding_principal_paise * monthly_rate))
-        interest_paise = min(interest_paise, amt_paise)
-        principal_paise = max(0, amt_paise - interest_paise)
+        is_prepay = self.prepay_checkbox.isChecked()
+        if is_prepay:
+            interest_paise = 0
+            principal_paise = amt_paise
+            excess_paise = amt_paise
+        else:
+            monthly_rate = (target_loan.interest_rate_percent / 100.0) / 12.0
+            interest_paise = int(round(target_loan.outstanding_principal_paise * monthly_rate))
+            interest_paise = min(interest_paise, amt_paise)
+            principal_paise = max(0, amt_paise - interest_paise)
+            excess_paise = max(0, amt_paise - target_loan.emi_amount_paise)
+
         new_balance = max(0, target_loan.outstanding_principal_paise - principal_paise)
 
         self.principal_split_lbl.setText(f"Principal Reduction: ₹{principal_paise / 100:,.2f}")
+        if excess_paise > 0:
+            self.excess_split_lbl.setText(f"Excess → Principal Reduction: +₹{excess_paise / 100:,.2f}")
+            self.excess_split_lbl.setVisible(True)
+        else:
+            self.excess_split_lbl.setVisible(False)
         self.interest_split_lbl.setText(f"Interest Expense: ₹{interest_paise / 100:,.2f}")
-        self.new_balance_lbl.setText(f"New Outstanding Principal: ₹{new_balance / 100:,.2f}")
+        self.new_balance_lbl.setText(f"New Balance Principal: ₹{new_balance / 100:,.2f}")
 
     def save(self):
         loan_id = self.loan_combo.currentData()
@@ -543,7 +565,8 @@ class LoanPaymentDialog(QDialog):
             payment_date=p_date,
             account_id=acc_id,
             payment_method=mode,
-            reference=ref
+            reference=ref,
+            is_prepayment=self.prepay_checkbox.isChecked(),
         )
 
         if success:
