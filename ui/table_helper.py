@@ -2,9 +2,17 @@
 Fintech Table Styling & Column Layout Helper
 Provides consistent, modern column sizing, row padding, and header clarity across all tables in Kanakkupulla.
 """
+import textwrap
 from typing import Optional, Dict
 from PySide6.QtWidgets import QTableWidget, QHeaderView
 from PySide6.QtCore import Qt
+
+
+def format_cell_tooltip(text: str, width: int = 64) -> str:
+    """Wraps long cell text cleanly so hover tooltips show the full content without overflowing horizontally."""
+    if not text or text.strip() == "-":
+        return ""
+    return "\n".join(textwrap.fill(line, width=width) for line in str(text).splitlines())
 
 
 # Standard Column Width Presets for all application views
@@ -202,3 +210,18 @@ def configure_fintech_table(
     # If a stretch column is specified, make it stretch to fill remaining room
     if stretch_col is not None and stretch_col < col_count:
         h_header.setSectionResizeMode(stretch_col, QHeaderView.Stretch)
+
+    # Enable mouse tracking & automatic hover tooltips for truncated/long cells across all tables
+    table.setMouseTracking(True)
+    table.viewport().setMouseTracking(True)
+    if not table.property("_fintech_tooltip_wired"):
+        table.setProperty("_fintech_tooltip_wired", True)
+
+        def _on_cell_entered(index):
+            item = table.item(index.row(), index.column())
+            if item and not item.data(Qt.ToolTipRole):
+                txt = item.text().strip()
+                if txt and txt != "-":
+                    item.setToolTip(format_cell_tooltip(txt))
+
+        table.entered.connect(_on_cell_entered)

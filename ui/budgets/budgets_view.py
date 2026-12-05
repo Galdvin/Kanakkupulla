@@ -110,6 +110,11 @@ class BudgetsView(QWidget):
         if dlg.exec():
             self.load_data()
 
+    def open_edit_dialog(self, budget_id: int):
+        dlg = BudgetDialog(self, budget_id=budget_id)
+        if dlg.exec():
+            self.load_data()
+
     def load_data(self):
         # Clear existing KPIs
         while self.kpi_layout.count():
@@ -203,6 +208,13 @@ class BudgetsView(QWidget):
         alert_badge.setObjectName("alertBadge")
         alert_badge.setStyleSheet(f"QLabel#alertBadge {{ background-color: {bg_col}; color: {txt_col}; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }}")
         top_row.addWidget(alert_badge)
+
+        edit_btn = QPushButton("Edit")
+        edit_btn.setFixedHeight(26)
+        edit_btn.setCursor(Qt.PointingHandCursor)
+        edit_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: white; border: none; border-radius: 6px; padding: 0px 10px; margin: 0px; font-size: 11px; font-weight: 700; } QPushButton:hover { background-color: #0369a1; }")
+        edit_btn.clicked.connect(lambda _, b_id=st["budget_id"]: self.open_edit_dialog(b_id))
+        top_row.addWidget(edit_btn)
 
         del_btn = QPushButton("✕")
         del_btn.setFixedSize(26, 26)

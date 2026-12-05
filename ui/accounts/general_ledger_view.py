@@ -16,7 +16,7 @@ from core.accounting_service import AccountService
 from core.events import AppEvents
 from core.financial_utils import format_inr, format_date
 from ui.dialog_helper import wire_refresh_button
-from ui.table_helper import configure_fintech_table, LEDGER_WIDTHS, PASSBOOK_WIDTHS
+from ui.table_helper import configure_fintech_table, format_cell_tooltip, LEDGER_WIDTHS, PASSBOOK_WIDTHS
 
 
 class GeneralLedgerView(QWidget):
@@ -40,12 +40,10 @@ class GeneralLedgerView(QWidget):
         self.acc_combo.blockSignals(True)
         self.acc_combo.clear()
         self.acc_combo.addItem("All Accounts (Full General Ledger)", None)
-        all_accounts = AccountService.get_all_accounts(active_only=False)
-        # Sort active first, then inactive
-        all_accounts.sort(key=lambda a: (0 if a.is_active else 1, a.name.lower()))
-        for acc in all_accounts:
-            status_suffix = "" if acc.is_active else " (Inactive)"
-            self.acc_combo.addItem(f"{acc.name} ({acc.account_type}){status_suffix}", acc.id)
+        active_accounts = AccountService.get_all_accounts(active_only=True)
+        active_accounts.sort(key=lambda a: a.name.lower())
+        for acc in active_accounts:
+            self.acc_combo.addItem(f"{acc.name} ({acc.account_type})", acc.id)
 
         idx = self.acc_combo.findData(curr_id)
         if idx >= 0:
@@ -273,13 +271,24 @@ class GeneralLedgerView(QWidget):
                 date_item.setTextAlignment(Qt.AlignCenter)
                 self.table.setItem(row, 1, date_item)
 
-                # Account & Description
-                self.table.setItem(row, 2, QTableWidgetItem(t.account.name if t.account else "-"))
-                self.table.setItem(row, 3, QTableWidgetItem(t.title or "-"))
+                # Account & Description (with full hover tooltips)
+                acc_name = t.account.name if t.account else "-"
+                acc_item = QTableWidgetItem(acc_name)
+                acc_item.setToolTip(format_cell_tooltip(acc_name))
+                self.table.setItem(row, 2, acc_item)
+
+                title_txt = t.title or "-"
+                notes_txt = (getattr(t, "description", None) or "").strip()
+                desc_tip = f"{title_txt}\nNotes: {notes_txt}" if (notes_txt and notes_txt != title_txt) else title_txt
+                desc_item = QTableWidgetItem(title_txt)
+                desc_item.setToolTip(format_cell_tooltip(desc_tip))
+                self.table.setItem(row, 3, desc_item)
 
                 # Category
                 cat_name = t.category.name if t.category else (t.expense_kind or ("Income" if t.transaction_type == "Income" else "General"))
-                self.table.setItem(row, 4, QTableWidgetItem(cat_name))
+                cat_item = QTableWidgetItem(cat_name)
+                cat_item.setToolTip(format_cell_tooltip(cat_name))
+                self.table.setItem(row, 4, cat_item)
 
                 if t.transaction_type == "Income":
                     dash_item = QTableWidgetItem("-")
@@ -366,8 +375,14 @@ class GeneralLedgerView(QWidget):
                 else:
                     acc_display = e.account.name if e.account else "-"
 
-                self.table.setItem(row, 3, QTableWidgetItem(acc_display))
-                self.table.setItem(row, 4, QTableWidgetItem(desc or "-"))
+                acc_item = QTableWidgetItem(acc_display)
+                acc_item.setToolTip(format_cell_tooltip(acc_display))
+                self.table.setItem(row, 3, acc_item)
+
+                desc_text = desc or "-"
+                desc_item = QTableWidgetItem(desc_text)
+                desc_item.setToolTip(format_cell_tooltip(desc_text))
+                self.table.setItem(row, 4, desc_item)
 
                 # Debit column
                 if e.entry_type == "DEBIT":

@@ -20,6 +20,23 @@ class BudgetAlertLevel:
 
 class BudgetService:
     @staticmethod
+    def _validate_budget_inputs(
+        name: str,
+        total_budget_paise: int,
+        start_date: date,
+        end_date: date
+    ) -> Optional[str]:
+        if not AuthService.can_modify_transactions():
+            return "Unauthorized"
+        if not name.strip():
+            return "Budget name is required"
+        if total_budget_paise <= 0:
+            return "Budget amount must be positive"
+        if end_date < start_date:
+            return "End date cannot be earlier than start date"
+        return None
+
+    @staticmethod
     def create_budget(
         name: str,
         period_type: str,
@@ -29,18 +46,10 @@ class BudgetService:
         category_allocations: Dict[int, int], # category_id -> allocated_paise
         family_member_id: Optional[int] = None # None means Entire Family
     ) -> Tuple[bool, str, Optional[Budget]]:
-        if not AuthService.can_modify_transactions():
-            return False, "Unauthorized", None
-
+        err = BudgetService._validate_budget_inputs(name, total_budget_paise, start_date, end_date)
+        if err:
+            return False, err, None
         name = name.strip()
-        if not name:
-            return False, "Budget name is required", None
-
-        if total_budget_paise <= 0:
-            return False, "Budget amount must be positive", None
-
-        if end_date < start_date:
-            return False, "End date cannot be earlier than start date", None
 
         db = SessionLocal()
         try:
@@ -73,6 +82,59 @@ class BudgetService:
             except Exception:
                 pass
             return True, "Budget created successfully", budget
+        except Exception as e:
+            db.rollback()
+            return False, str(e), None
+        finally:
+            db.close()
+
+    @staticmethod
+    def update_budget(
+        budget_id: int,
+        name: str,
+        period_type: str,
+        start_date: date,
+        end_date: date,
+        total_budget_paise: int,
+        category_allocations: Dict[int, int],
+        family_member_id: Optional[int] = None
+    ) -> Tuple[bool, str, Optional[Budget]]:
+        err = BudgetService._validate_budget_inputs(name, total_budget_paise, start_date, end_date)
+        if err:
+            return False, err, None
+        name = name.strip()
+
+        db = SessionLocal()
+        try:
+            budget = db.query(Budget).filter_by(id=budget_id).first()
+            if not budget:
+                return False, "Budget not found", None
+
+            budget.name = name
+            budget.period_type = period_type
+            budget.start_date = start_date
+            budget.end_date = end_date
+            budget.total_budget_paise = total_budget_paise
+            budget.family_member_id = family_member_id
+
+            db.query(BudgetCategory).filter_by(budget_id=budget.id).delete()
+            for cat_id, alloc_paise in category_allocations.items():
+                if alloc_paise > 0:
+                    db.add(BudgetCategory(
+                        budget_id=budget.id,
+                        category_id=cat_id,
+                        allocated_paise=alloc_paise
+                    ))
+
+            db.commit()
+            db.refresh(budget)
+            db.expunge(budget)
+            try:
+                from core.events import AppEvents
+                AppEvents.data_changed.emit()
+            except Exception:
+                pass
+            return True, "Budget updated successfully", budget
         except Exception as e:
             db.rollback()
             return False, str(e), None

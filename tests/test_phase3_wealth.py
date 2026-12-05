@@ -39,6 +39,25 @@ def test_budget_service():
     assert status["total_budget_paise"] == 5000000
     assert status["is_exceeded"] is False
 
+    # Update budget cap & category allocations
+    from core.category_service import CategoryService
+    cat = CategoryService.get_all_categories()[0]
+    u_ok, u_msg, updated = BudgetService.update_budget(
+        budget_id=budget.id,
+        name="Nov 2026 Revised Budget",
+        period_type="Monthly",
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 30),
+        total_budget_paise=6000000, # ₹60,000
+        category_allocations={cat.id: 1500000},
+    )
+    assert u_ok is True, u_msg
+    assert updated.name == "Nov 2026 Revised Budget"
+    st2 = BudgetService.get_budget_status(budget.id)
+    assert st2["total_budget_paise"] == 6000000
+    assert len(st2["category_breakdown"]) == 1
+    assert st2["category_breakdown"][0]["allocated_paise"] == 1500000
+
 def test_savings_service():
     from core.family_service import FamilyService
     member = FamilyService.get_all_members()[0]

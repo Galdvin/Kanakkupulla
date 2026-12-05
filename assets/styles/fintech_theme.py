@@ -25,8 +25,8 @@ QWidget {
 QToolTip {
     background-color: #0f172a;
     color: #f8fafc;
-    border: 1px solid #334155;
-    border-radius: 8px;
+    border: 1px solid #14b8a6;
+    border-radius: 6px;
     padding: 6px 10px;
     font-size: 12px;
 }

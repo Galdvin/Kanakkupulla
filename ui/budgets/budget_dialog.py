@@ -20,9 +20,12 @@ from ui.widgets.datepicker import FintechDatePicker
 
 
 class BudgetDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, budget_id: Optional[int] = None):
         super().__init__(parent)
-        self.setWindowTitle("Create New Budget")
+        self.budget_id = budget_id
+        self.edit_status = BudgetService.get_budget_status(budget_id) if budget_id is not None else None
+        is_edit = self.edit_status is not None
+        self.setWindowTitle("Edit Budget" if is_edit else "Create New Budget")
         fit_dialog_to_screen(self, 620, 580, min_w=520, min_h=440)
         self.setStyleSheet("""
             QDialog { background-color: #0a0f1d; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -45,7 +48,7 @@ class BudgetDialog(QDialog):
         header_layout.setContentsMargins(4, 0, 4, 2)
         header_layout.setSpacing(2)
 
-        title_lbl = QLabel("🎯 Create New Budget")
+        title_lbl = QLabel("✏️ Edit Budget" if is_edit else "🎯 Create New Budget")
         title_lbl.setStyleSheet("font-size: 18px; font-weight: 800; color: #2dd4bf;")
         header_layout.addWidget(title_lbl)
 
@@ -164,7 +167,7 @@ class BudgetDialog(QDialog):
         """)
         cancel_btn.clicked.connect(self.reject)
 
-        save_btn = QPushButton("Create Budget")
+        save_btn = QPushButton("Save Changes" if is_edit else "Create Budget")
         save_btn.setFixedHeight(40)
         save_btn.setStyleSheet("""
             QPushButton {
@@ -187,9 +190,33 @@ class BudgetDialog(QDialog):
         btn_layout.addWidget(save_btn)
         outer_layout.addLayout(btn_layout)
 
-        # Initial default budget name
-        month_name = first_of_month.strftime("%B")
-        self.name_input.setText(f"{month_name} {today.year} Budget")
+        if self.edit_status:
+            st = self.edit_status
+            self.name_input.setText(st["name"])
+            m_idx = self.member_combo.findData(st["family_member_id"])
+            if m_idx >= 0:
+                self.member_combo.setCurrentIndex(m_idx)
+            p_idx = self.period_combo.findText(st["period_type"])
+            if p_idx >= 0:
+                self.period_combo.setCurrentIndex(p_idx)
+            sd, ed = st["start_date"], st["end_date"]
+            self.start_date_edit.setDate(QDate(sd.year, sd.month, sd.day))
+            self.end_date_edit.setDate(QDate(ed.year, ed.month, ed.day))
+            cap_rs = st["total_budget_paise"] / 100.0
+            self.total_input.setText(str(int(cap_rs)) if cap_rs.is_integer() else f"{cap_rs:.2f}")
+
+            alloc_map = {cb["category_id"]: cb["allocated_paise"] for cb in st.get("category_breakdown", [])}
+            for row in range(self.category_table.rowCount()):
+                cat_id = self.category_table.item(row, 0).data(Qt.UserRole)
+                alloc_paise = alloc_map.get(cat_id, 0)
+                if alloc_paise > 0:
+                    alloc_rs = alloc_paise / 100.0
+                    val_str = str(int(alloc_rs)) if alloc_rs.is_integer() else f"{alloc_rs:.2f}"
+                    self.category_table.item(row, 1).setText(val_str)
+        else:
+            # Initial default budget name
+            month_name = first_of_month.strftime("%B")
+            self.name_input.setText(f"{month_name} {today.year} Budget")
 
         # Wire period synchronization
         self.period_combo.currentTextChanged.connect(self.on_period_type_changed)
@@ -281,17 +308,31 @@ class BudgetDialog(QDialog):
             except ValueError:
                 pass
 
-        success, msg, _ = BudgetService.create_budget(
-            name=name,
-            period_type=period_type,
-            start_date=start_d,
-            end_date=end_d,
-            total_budget_paise=total_paise,
-            category_allocations=allocations,
-            family_member_id=member_id
-        )
+        if self.budget_id is not None:
+            success, msg, _ = BudgetService.update_budget(
+                budget_id=self.budget_id,
+                name=name,
+                period_type=period_type,
+                start_date=start_d,
+                end_date=end_d,
+                total_budget_paise=total_paise,
+                category_allocations=allocations,
+                family_member_id=member_id
+            )
+            action_verb = "update"
+        else:
+            success, msg, _ = BudgetService.create_budget(
+                name=name,
+                period_type=period_type,
+                start_date=start_d,
+                end_date=end_d,
+                total_budget_paise=total_paise,
+                category_allocations=allocations,
+                family_member_id=member_id
+            )
+            action_verb = "create"
 
         if success:
             self.accept()
         else:
-            QMessageBox.critical(self, "Error", f"Failed to create budget: {msg}")
+            QMessageBox.critical(self, "Error", f"Failed to {action_verb} budget: {msg}")
