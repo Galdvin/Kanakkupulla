@@ -8,7 +8,7 @@ import calendar
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
     QComboBox, QPushButton, QTableWidget, QTableWidgetItem,
-    QHeaderView, QMessageBox, QFrame, QSpinBox, QWidget
+    QHeaderView, QMessageBox, QFrame, QSpinBox, QWidget, QAbstractItemView
 )
 from PySide6.QtCore import Qt, QDate
 from core.category_service import CategoryService
@@ -135,15 +135,58 @@ class BudgetDialog(QDialog):
         """)
         layout.addWidget(self.total_input)
 
-        # Category Allocations
-        layout.addWidget(QLabel("Category Allocations (Optional breakdown)"))
+        # Category Allocations + Live Total Allotted & Hint Badge
+        alloc_hdr_row = QHBoxLayout()
+        alloc_hdr_row.addWidget(QLabel("Category Allocations (Optional breakdown)"))
+        alloc_hdr_row.addStretch()
+        self.dialog_allotted_lbl = QLabel("Total Allotted: ₹0.00")
+        self.dialog_allotted_lbl.setStyleSheet("color: #cbd5e1; font-size: 12px; font-weight: 700;")
+        self.dialog_hint_badge = QLabel("REVENUE SAVER BUDGET")
+        self.dialog_hint_badge.setObjectName("dialogAllocHintBadge")
+        alloc_hdr_row.addWidget(self.dialog_allotted_lbl)
+        alloc_hdr_row.addWidget(self.dialog_hint_badge)
+        layout.addLayout(alloc_hdr_row)
+
         self.category_table = QTableWidget()
         self.category_table.setColumnCount(2)
         self.category_table.setHorizontalHeaderLabels(["Category", "Allocated (₹)"])
+        self.category_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.category_table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.category_table.setMinimumHeight(210)
         configure_fintech_table(self.category_table, stretch_col=0, col_widths=BUDGET_CATEGORY_WIDTHS)
         self.populate_categories()
         layout.addWidget(self.category_table)
+
+        # Inline Category Add / Edit / Delete Bar
+        cat_actions_row = QHBoxLayout()
+        cat_actions_row.setSpacing(8)
+        cat_hint = QLabel("Manage categories:")
+        cat_hint.setStyleSheet("color: #64748b; font-size: 11px; font-weight: 600;")
+        cat_actions_row.addWidget(cat_hint)
+
+        add_cat_btn = QPushButton("+ Add Category")
+        add_cat_btn.setFixedHeight(28)
+        add_cat_btn.setCursor(Qt.PointingHandCursor)
+        add_cat_btn.setStyleSheet("QPushButton { background-color: #0f766e; color: #f8fafc; border: none; border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 700; } QPushButton:hover { background-color: #0d9488; }")
+        add_cat_btn.clicked.connect(self.add_new_category)
+        cat_actions_row.addWidget(add_cat_btn)
+
+        edit_cat_btn = QPushButton("✎ Edit Selected")
+        edit_cat_btn.setFixedHeight(28)
+        edit_cat_btn.setCursor(Qt.PointingHandCursor)
+        edit_cat_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: #f8fafc; border: none; border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 700; } QPushButton:hover { background-color: #0369a1; }")
+        edit_cat_btn.clicked.connect(self.edit_selected_category)
+        cat_actions_row.addWidget(edit_cat_btn)
+
+        del_cat_btn = QPushButton("🗑 Delete Selected")
+        del_cat_btn.setFixedHeight(28)
+        del_cat_btn.setCursor(Qt.PointingHandCursor)
+        del_cat_btn.setStyleSheet("QPushButton { background-color: #334155; color: #f8fafc; border: none; border-radius: 6px; padding: 0 10px; font-size: 11px; font-weight: 700; } QPushButton:hover { background-color: #ef4444; }")
+        del_cat_btn.clicked.connect(self.delete_selected_category)
+        cat_actions_row.addWidget(del_cat_btn)
+
+        cat_actions_row.addStretch()
+        layout.addLayout(cat_actions_row)
 
         outer_layout.addWidget(make_dialog_scroll_area(form_body), stretch=1)
 
@@ -218,9 +261,40 @@ class BudgetDialog(QDialog):
             month_name = first_of_month.strftime("%B")
             self.name_input.setText(f"{month_name} {today.year} Budget")
 
-        # Wire period synchronization
+        # Wire period synchronization & live allotted calculation
         self.period_combo.currentTextChanged.connect(self.on_period_type_changed)
         self.start_date_edit.dateChanged.connect(self.on_start_date_changed)
+        self.total_input.textChanged.connect(self.update_allotted_summary)
+        self.category_table.itemChanged.connect(self.update_allotted_summary)
+        self.update_allotted_summary()
+
+    def update_allotted_summary(self):
+        try:
+            cap_rs = float(self.total_input.text().strip() or "0")
+        except ValueError:
+            cap_rs = 0.0
+        cap_paise = max(0, int(round(cap_rs * 100)))
+
+        allotted_paise = 0
+        for row in range(self.category_table.rowCount()):
+            amt_item = self.category_table.item(row, 1)
+            if not amt_item:
+                continue
+            try:
+                val = float(amt_item.text().strip() or "0")
+                if val > 0:
+                    allotted_paise += int(round(val * 100))
+            except ValueError:
+                pass
+
+        hint_lbl, h_bg, h_fg = BudgetService.get_allocation_hint(allotted_paise, cap_paise)
+        self.dialog_allotted_lbl.setText(f"Total Allotted: ₹{allotted_paise / 100:,.2f}")
+        self.dialog_allotted_lbl.setStyleSheet(f"color: {h_fg}; font-size: 12px; font-weight: 700;")
+        self.dialog_hint_badge.setText(hint_lbl.upper())
+        self.dialog_hint_badge.setStyleSheet(
+            f"QLabel#dialogAllocHintBadge {{ background-color: {h_bg}; color: {h_fg}; "
+            "padding: 2px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; }"
+        )
 
     def on_period_type_changed(self, period: str):
         today = date.today()
@@ -260,20 +334,128 @@ class BudgetDialog(QDialog):
             if not curr or "Budget" in curr:
                 self.name_input.setText(f"{month_name} {qdate.year()} Budget")
 
-    def populate_categories(self):
+    def populate_categories(self, preserve_allocations: Optional[Dict[int, str]] = None, select_cat_id: Optional[int] = None):
         categories = CategoryService.get_categories_by_type("Expense")
         if not categories:
             categories = CategoryService.get_all_categories()
+        self.category_table.blockSignals(True)
         self.category_table.setRowCount(len(categories))
+        selected_row = -1
         for row, cat in enumerate(categories):
             name_item = QTableWidgetItem(cat.name)
             name_item.setData(Qt.UserRole, cat.id)
             name_item.setFlags(name_item.flags() ^ Qt.ItemIsEditable)
             self.category_table.setItem(row, 0, name_item)
 
-            amt_item = QTableWidgetItem("0")
+            amt_str = (preserve_allocations or {}).get(cat.id, "0")
+            amt_item = QTableWidgetItem(amt_str)
             amt_item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
             self.category_table.setItem(row, 1, amt_item)
+            if select_cat_id is not None and cat.id == select_cat_id:
+                selected_row = row
+        self.category_table.blockSignals(False)
+        if selected_row >= 0:
+            self.category_table.selectRow(selected_row)
+            self.category_table.scrollToItem(self.category_table.item(selected_row, 0))
+        if hasattr(self, "dialog_allotted_lbl"):
+            self.update_allotted_summary()
+
+    def _snapshot_allocations_text(self) -> Dict[int, str]:
+        snap: Dict[int, str] = {}
+        for row in range(self.category_table.rowCount()):
+            name_it = self.category_table.item(row, 0)
+            amt_it = self.category_table.item(row, 1)
+            if name_it and amt_it:
+                snap[name_it.data(Qt.UserRole)] = amt_it.text()
+        return snap
+
+    def _prompt_category_name(self, title: str, label: str, initial: str = "") -> Optional[str]:
+        prompt = QDialog(self)
+        prompt.setWindowTitle(title)
+        prompt.setFixedWidth(360)
+        prompt.setStyleSheet(self.styleSheet())
+        lay = QVBoxLayout(prompt)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel(label))
+        inp = QLineEdit(initial)
+        inp.setFixedHeight(36)
+        inp.setPlaceholderText("e.g. Pet Care, Gifts, Subscriptions")
+        inp.selectAll()
+        lay.addWidget(inp)
+        btns = QHBoxLayout()
+        btns.addStretch()
+        cancel_b = QPushButton("Cancel")
+        cancel_b.setStyleSheet("QPushButton { background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; border-radius: 6px; padding: 6px 14px; }")
+        cancel_b.clicked.connect(prompt.reject)
+        ok_b = QPushButton("Save")
+        ok_b.setStyleSheet("QPushButton { background-color: #0d9488; color: white; border: none; border-radius: 6px; padding: 6px 16px; font-weight: 700; }")
+        ok_b.clicked.connect(prompt.accept)
+        inp.returnPressed.connect(prompt.accept)
+        btns.addWidget(cancel_b)
+        btns.addWidget(ok_b)
+        lay.addLayout(btns)
+        if prompt.exec() == QDialog.Accepted:
+            return inp.text().strip()
+        return None
+
+    def add_new_category(self):
+        new_name = self._prompt_category_name("Add Category", "New Category Name:")
+        if new_name is None:
+            return
+        if not new_name:
+            QMessageBox.warning(self, "Validation Error", "Category name cannot be empty.")
+            return
+        snap = self._snapshot_allocations_text()
+        ok, msg, cat = CategoryService.create_category(name=new_name, category_type="Expense")
+        if ok and cat:
+            self.populate_categories(preserve_allocations=snap, select_cat_id=cat.id)
+        else:
+            QMessageBox.warning(self, "Error", msg)
+
+    def edit_selected_category(self):
+        row = self.category_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select Category", "Please select a category row in the table first.")
+            return
+        name_item = self.category_table.item(row, 0)
+        cat_id = name_item.data(Qt.UserRole)
+        curr_name = name_item.text()
+        new_name = self._prompt_category_name("Edit Category", "Category Name:", curr_name)
+        if new_name is None or new_name == curr_name:
+            return
+        if not new_name:
+            QMessageBox.warning(self, "Validation Error", "Category name cannot be empty.")
+            return
+        snap = self._snapshot_allocations_text()
+        ok, msg, _ = CategoryService.update_category(cat_id, new_name)
+        if ok:
+            self.populate_categories(preserve_allocations=snap, select_cat_id=cat_id)
+        else:
+            QMessageBox.warning(self, "Error", msg)
+
+    def delete_selected_category(self):
+        row = self.category_table.currentRow()
+        if row < 0:
+            QMessageBox.information(self, "Select Category", "Please select a category row in the table first.")
+            return
+        name_item = self.category_table.item(row, 0)
+        cat_id = name_item.data(Qt.UserRole)
+        cat_name = name_item.text()
+        reply = QMessageBox.question(
+            self, "Delete Category",
+            f"Delete category '{cat_name}'? Existing historical transactions will remain intact.",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if reply != QMessageBox.Yes:
+            return
+        snap = self._snapshot_allocations_text()
+        snap.pop(cat_id, None)
+        ok, msg = CategoryService.delete_category(cat_id)
+        if ok:
+            self.populate_categories(preserve_allocations=snap)
+        else:
+            QMessageBox.warning(self, "Error", msg)
 
     def save(self):
         name = self.name_input.text().strip()
@@ -336,3 +518,166 @@ class BudgetDialog(QDialog):
             self.accept()
         else:
             QMessageBox.critical(self, "Error", f"Failed to {action_verb} budget: {msg}")
+
+
+class ManageCategoriesDialog(QDialog):
+    """Standalone Category Manager dialog for adding, editing, and deleting categories."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Manage Categories")
+        fit_dialog_to_screen(self, 540, 500, min_w=460, min_h=380)
+        self.setStyleSheet("""
+            QDialog { background-color: #0a0f1d; color: #f8fafc; font-family: 'Segoe UI', system-ui, sans-serif; }
+            QLabel { color: #94a3b8; font-size: 13px; font-weight: 600; }
+            QLineEdit, QComboBox {
+                background-color: #111827; border: 1px solid #334155;
+                border-radius: 8px; padding: 6px 12px; color: #f8fafc; font-size: 13px;
+                min-height: 24px;
+            }
+            QLineEdit:focus, QComboBox:focus { border: 1px solid #14b8a6; }
+        """)
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(20, 18, 20, 18)
+        outer.setSpacing(12)
+
+        hdr = QLabel("🏷 Manage Categories")
+        hdr.setStyleSheet("font-size: 18px; font-weight: 800; color: #2dd4bf;")
+        sub = QLabel("Add, rename, or remove categories used across Budgets, Expenses, and Rules")
+        sub.setStyleSheet("font-size: 12px; color: #64748b; font-weight: 500;")
+        outer.addWidget(hdr)
+        outer.addWidget(sub)
+
+        # Quick Add Bar
+        add_row = QHBoxLayout()
+        add_row.setSpacing(8)
+        self.new_cat_input = QLineEdit()
+        self.new_cat_input.setFixedHeight(36)
+        self.new_cat_input.setPlaceholderText("New category name (e.g. Pet Care)")
+        self.type_combo = QComboBox()
+        self.type_combo.setFixedHeight(36)
+        self.type_combo.addItems(["Expense", "Income"])
+        add_btn = QPushButton("+ Add")
+        add_btn.setFixedHeight(36)
+        add_btn.setCursor(Qt.PointingHandCursor)
+        add_btn.setStyleSheet("QPushButton { background-color: #0d9488; color: white; border: none; border-radius: 8px; padding: 0 16px; font-weight: 700; } QPushButton:hover { background-color: #14b8a6; color: #0f172a; }")
+        add_btn.clicked.connect(self.add_category)
+        self.new_cat_input.returnPressed.connect(self.add_category)
+        add_row.addWidget(self.new_cat_input, stretch=1)
+        add_row.addWidget(self.type_combo)
+        add_row.addWidget(add_btn)
+        outer.addLayout(add_row)
+
+        # Category Table
+        self.table = QTableWidget()
+        self.table.setColumnCount(3)
+        self.table.setHorizontalHeaderLabels(["Category Name", "Type", "Actions"])
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setStyleSheet("QTableWidget::item { padding: 4px 10px; }")
+        configure_fintech_table(self.table, stretch_col=0, col_widths={0: 250, 1: 100, 2: 120}, row_height=42)
+        outer.addWidget(self.table, stretch=1)
+
+        close_row = QHBoxLayout()
+        close_row.addStretch()
+        close_btn = QPushButton("Done")
+        close_btn.setFixedHeight(36)
+        close_btn.setStyleSheet("QPushButton { background-color: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 0 20px; font-weight: 600; }")
+        close_btn.clicked.connect(self.accept)
+        close_row.addWidget(close_btn)
+        outer.addLayout(close_row)
+
+        self.load_categories()
+
+    def load_categories(self):
+        cats = CategoryService.get_all_categories(active_only=True)
+        self.table.setRowCount(len(cats))
+        for row, cat in enumerate(cats):
+            self.table.setItem(row, 0, QTableWidgetItem(cat.name))
+            t_item = QTableWidgetItem(cat.category_type or "Expense")
+            t_item.setTextAlignment(Qt.AlignCenter)
+            self.table.setItem(row, 1, t_item)
+
+            act_w = QWidget()
+            a_lay = QHBoxLayout(act_w)
+            a_lay.setContentsMargins(0, 0, 0, 0)
+            a_lay.setSpacing(6)
+            a_lay.setAlignment(Qt.AlignCenter)
+
+            e_btn = QPushButton("Edit")
+            e_btn.setFixedHeight(26)
+            e_btn.setMinimumWidth(52)
+            e_btn.setCursor(Qt.PointingHandCursor)
+            e_btn.setStyleSheet("QPushButton { background-color: #0284c7; color: white; border: none; border-radius: 4px; padding: 0 8px; font-size: 11px; font-weight: 700; } QPushButton:hover { background-color: #0369a1; }")
+            e_btn.clicked.connect(lambda _, c_id=cat.id, c_name=cat.name: self.edit_category(c_id, c_name))
+            a_lay.addWidget(e_btn)
+
+            d_btn = QPushButton("✕")
+            d_btn.setFixedSize(26, 26)
+            d_btn.setCursor(Qt.PointingHandCursor)
+            d_btn.setStyleSheet("QPushButton { background-color: #334155; color: #cbd5e1; border: none; border-radius: 4px; padding: 0px; font-weight: bold; font-size: 12px; } QPushButton:hover { background-color: #ef4444; color: white; }")
+            d_btn.clicked.connect(lambda _, c_id=cat.id, c_name=cat.name: self.delete_category(c_id, c_name))
+            a_lay.addWidget(d_btn)
+
+            self.table.setCellWidget(row, 2, act_w)
+
+    def add_category(self):
+        name = self.new_cat_input.text().strip()
+        if not name:
+            QMessageBox.warning(self, "Validation Error", "Please enter a category name.")
+            return
+        cat_type = self.type_combo.currentText()
+        ok, msg, _ = CategoryService.create_category(name=name, category_type=cat_type)
+        if ok:
+            self.new_cat_input.clear()
+            self.load_categories()
+        else:
+            QMessageBox.warning(self, "Error", msg)
+
+    def edit_category(self, cat_id: int, curr_name: str):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Edit Category")
+        dlg.setFixedWidth(340)
+        dlg.setStyleSheet(self.styleSheet())
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(18, 16, 18, 16)
+        lay.setSpacing(10)
+        lay.addWidget(QLabel("Category Name:"))
+        inp = QLineEdit(curr_name)
+        inp.setFixedHeight(36)
+        inp.selectAll()
+        lay.addWidget(inp)
+        row = QHBoxLayout()
+        row.addStretch()
+        cb = QPushButton("Cancel")
+        cb.clicked.connect(dlg.reject)
+        sb = QPushButton("Save")
+        sb.setStyleSheet("QPushButton { background-color: #0d9488; color: white; border: none; border-radius: 6px; padding: 6px 14px; font-weight: 700; }")
+        sb.clicked.connect(dlg.accept)
+        inp.returnPressed.connect(dlg.accept)
+        row.addWidget(cb)
+        row.addWidget(sb)
+        lay.addLayout(row)
+        if dlg.exec() == QDialog.Accepted:
+            new_name = inp.text().strip()
+            if not new_name:
+                QMessageBox.warning(self, "Validation Error", "Category name cannot be empty.")
+                return
+            ok, msg, _ = CategoryService.update_category(cat_id, new_name)
+            if ok:
+                self.load_categories()
+            else:
+                QMessageBox.warning(self, "Error", msg)
+
+    def delete_category(self, cat_id: int, cat_name: str):
+        reply = QMessageBox.question(
+            self, "Delete Category",
+            f"Delete category '{cat_name}'? Historical transactions will remain intact.",
+            QMessageBox.Yes | QMessageBox.No
+        )
+        if reply == QMessageBox.Yes:
+            ok, msg = CategoryService.delete_category(cat_id)
+            if ok:
+                self.load_categories()
+            else:
+                QMessageBox.warning(self, "Error", msg)

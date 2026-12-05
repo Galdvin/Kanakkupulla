@@ -12,7 +12,7 @@ from PySide6.QtCore import Qt
 from core.budget_service import BudgetService, BudgetAlertLevel
 from core.events import AppEvents
 from core.family_service import FamilyService
-from ui.budgets.budget_dialog import BudgetDialog
+from ui.budgets.budget_dialog import BudgetDialog, ManageCategoriesDialog
 from ui.dialog_helper import make_kpi_card
 
 class BudgetsView(QWidget):
@@ -49,6 +49,18 @@ class BudgetsView(QWidget):
         """)
         header_layout.addWidget(self.member_combo)
 
+        # Manage Categories Button
+        cat_btn = QPushButton("🏷 Manage Categories")
+        cat_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #1e293b; color: #f8fafc; font-weight: 600;
+                padding: 8px 14px; border-radius: 8px; border: 1px solid #334155; font-size: 13px;
+            }
+            QPushButton:hover { background-color: #334155; }
+        """)
+        cat_btn.clicked.connect(self.open_manage_categories)
+        header_layout.addWidget(cat_btn)
+
         # Add Budget Button
         add_btn = QPushButton("+ Create New Budget")
         add_btn.setCursor(Qt.PointingHandCursor)
@@ -72,8 +84,23 @@ class BudgetsView(QWidget):
 
         # KPI Summary Cards
         self.kpi_layout = QHBoxLayout()
-        self.kpi_layout.setSpacing(16)
+        self.kpi_layout.setSpacing(12)
         self.layout.addLayout(self.kpi_layout)
+
+        # Overall Allocation Hint Banner
+        self.overall_hint_row = QHBoxLayout()
+        self.overall_hint_row.setSpacing(8)
+        self.overall_hint_label = QLabel("Allocation Summary:")
+        self.overall_hint_label.setStyleSheet("color: #94a3b8; font-size: 12px; font-weight: 600;")
+        self.overall_hint_badge = QLabel("")
+        self.overall_hint_badge.setObjectName("overallAllocHintBadge")
+        self.overall_hint_detail = QLabel("")
+        self.overall_hint_detail.setStyleSheet("color: #64748b; font-size: 12px;")
+        self.overall_hint_row.addWidget(self.overall_hint_label)
+        self.overall_hint_row.addWidget(self.overall_hint_badge)
+        self.overall_hint_row.addWidget(self.overall_hint_detail)
+        self.overall_hint_row.addStretch()
+        self.layout.addLayout(self.overall_hint_row)
 
         # Scroll Area for Budget Cards
         self.scroll_area = QScrollArea()
@@ -115,6 +142,11 @@ class BudgetsView(QWidget):
         if dlg.exec():
             self.load_data()
 
+    def open_manage_categories(self):
+        dlg = ManageCategoriesDialog(self)
+        dlg.exec()
+        self.load_data()
+
     def load_data(self):
         # Clear existing KPIs
         while self.kpi_layout.count():
@@ -130,35 +162,51 @@ class BudgetsView(QWidget):
 
         selected_member_id = self.member_combo.currentData()
         budgets = BudgetService.get_all_budgets(selected_member_id)
+        statuses = [st for b in budgets if (st := BudgetService.get_budget_status(b.id))]
 
         # Calculate KPIs
-        total_budgeted_paise = 0
-        total_spent_paise = 0
-        for b in budgets:
-            st = BudgetService.get_budget_status(b.id)
-            if st:
-                total_budgeted_paise += st["total_budget_paise"]
-                total_spent_paise += st["total_spent_paise"]
+        total_budgeted_paise = sum(st["total_budget_paise"] for st in statuses)
+        total_allotted_paise = sum(st["total_allotted_paise"] for st in statuses)
+        total_spent_paise = sum(st["total_spent_paise"] for st in statuses)
 
         rem_paise = total_budgeted_paise - total_spent_paise
         overall_util = (total_spent_paise / total_budgeted_paise * 100) if total_budgeted_paise > 0 else 0
+        hint_label, hint_bg, hint_fg = BudgetService.get_allocation_hint(total_allotted_paise, total_budgeted_paise)
 
         self._add_kpi_card("Total Budget Cap", f"₹{total_budgeted_paise / 100:,.2f}", "#38bdf8")
+        self._add_kpi_card("Total Allotted", f"₹{total_allotted_paise / 100:,.2f}", hint_fg)
         self._add_kpi_card("Total Spent", f"₹{total_spent_paise / 100:,.2f}", "#f43f5e")
         self._add_kpi_card("Remaining Buffer", f"₹{max(0, rem_paise) / 100:,.2f}", "#10b981")
         self._add_kpi_card("Overall Burn Rate", f"{overall_util:.1f}%", "#f59e0b" if overall_util > 75 else "#06b6d4")
 
-        if not budgets:
+        has_budgets = bool(statuses)
+        self.overall_hint_label.setVisible(has_budgets)
+        self.overall_hint_badge.setVisible(has_budgets)
+        self.overall_hint_detail.setVisible(has_budgets)
+        if has_budgets:
+            self.overall_hint_badge.setText(hint_label.upper())
+            self.overall_hint_badge.setStyleSheet(
+                f"QLabel#overallAllocHintBadge {{ background-color: {hint_bg}; color: {hint_fg}; "
+                "padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }"
+            )
+            diff_paise = total_allotted_paise - total_budgeted_paise
+            if diff_paise > 0:
+                detail_txt = f"Category allocations exceed Budget Cap by ₹{diff_paise / 100:,.2f}"
+            elif diff_paise == 0:
+                detail_txt = "Category allocations match Budget Cap 100%"
+            else:
+                detail_txt = f"Unallocated reserve buffer of ₹{abs(diff_paise) / 100:,.2f} under Budget Cap"
+            self.overall_hint_detail.setText(detail_txt)
+
+        if not statuses:
             empty_lbl = QLabel("No active budgets found. Click '+ Create New Budget' to define your spending targets.")
             empty_lbl.setStyleSheet("color: #64748b; font-size: 14px; padding: 40px; font-weight: 500;")
             empty_lbl.setAlignment(Qt.AlignCenter)
             self.cards_layout.addWidget(empty_lbl)
             return
 
-        for b in budgets:
-            st = BudgetService.get_budget_status(b.id)
-            if st:
-                self._add_budget_card(st)
+        for st in statuses:
+            self._add_budget_card(st)
 
     def _add_kpi_card(self, title: str, value: str, val_color: str):
         self.kpi_layout.addWidget(make_kpi_card(title, value, val_color))
@@ -195,6 +243,14 @@ class BudgetsView(QWidget):
         top_row.addWidget(scope_badge)
 
         top_row.addStretch()
+
+        # Allocation Hint Badge (Higher Budget / Perfect Budget / Revenue Saver Budget)
+        allotted_paise = st.get("total_allotted_paise", 0)
+        hint_lbl_txt, h_bg, h_fg = BudgetService.get_allocation_hint(allotted_paise, st["total_budget_paise"])
+        hint_badge = QLabel(hint_lbl_txt.upper())
+        hint_badge.setObjectName("allocHintBadge")
+        hint_badge.setStyleSheet(f"QLabel#allocHintBadge {{ background-color: {h_bg}; color: {h_fg}; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; }}")
+        top_row.addWidget(hint_badge)
 
         # Alert Badge
         alert_colors = {
@@ -234,12 +290,15 @@ class BudgetsView(QWidget):
         amt_row.setSpacing(14)
         spent_str = f"Spent: ₹{st['total_spent_paise'] / 100:,.2f}"
         cap_str = f"Cap: ₹{st['total_budget_paise'] / 100:,.2f}"
+        allot_str = f"Allotted: ₹{allotted_paise / 100:,.2f}"
         rem_str = f"Remaining: ₹{st['remaining_paise'] / 100:,.2f}" if st['remaining_paise'] >= 0 else f"Over by: ₹{abs(st['remaining_paise']) / 100:,.2f}"
 
         s_lbl = QLabel(spent_str)
         s_lbl.setStyleSheet("font-weight: 700; color: #f8fafc; font-size: 13px;")
         c_lbl = QLabel(cap_str)
         c_lbl.setStyleSheet("color: #94a3b8; font-size: 13px;")
+        a_lbl = QLabel(allot_str)
+        a_lbl.setStyleSheet(f"font-weight: 700; color: {h_fg}; font-size: 13px;")
         r_lbl = QLabel(rem_str)
         r_lbl.setStyleSheet("font-weight: 700; color: #34d399; font-size: 13px;" if st['remaining_paise'] >= 0 else "font-weight: 700; color: #f43f5e; font-size: 13px;")
         pct_lbl = QLabel(f"({st['utilization_pct']}%)")
@@ -247,6 +306,7 @@ class BudgetsView(QWidget):
 
         amt_row.addWidget(s_lbl)
         amt_row.addWidget(c_lbl)
+        amt_row.addWidget(a_lbl)
         amt_row.addStretch()
         amt_row.addWidget(r_lbl)
         amt_row.addWidget(pct_lbl)

@@ -4,7 +4,6 @@ Features:
 - Dual-panel hero glassmorphism layout (Branding & Feature Showcase on left, Auth Form on right)
 - SVG App Logo with glowing aura
 - Password visibility toggle (Eye icon)
-- One-click demo credential autofill pill (admin / admin123)
 - Argon2id cryptographic vault status beacon
 - Keyboard Enter triggers instant login
 """
@@ -192,7 +191,7 @@ class LoginDialog(QDialog):
         user_box.addWidget(u_lbl)
 
         self.user_input = QLineEdit()
-        self.user_input.setPlaceholderText("e.g. admin")
+        self.user_input.setPlaceholderText("Enter username")
         self.user_input.setFixedHeight(42)
         self.user_input.setStyleSheet("""
             QLineEdit {
@@ -208,7 +207,6 @@ class LoginDialog(QDialog):
                 background-color: #0b1120;
             }
         """)
-        self.user_input.setText("admin")
         user_box.addWidget(self.user_input)
         form_layout.addLayout(user_box)
 
@@ -245,7 +243,6 @@ class LoginDialog(QDialog):
                 background-color: #0b1120;
             }
         """)
-        self.pwd_input.setText("admin123")
         pwd_input_wrap.addWidget(self.pwd_input, stretch=1)
 
         self.eye_btn = QPushButton("👁")
@@ -303,27 +300,6 @@ class LoginDialog(QDialog):
         self.user_input.returnPressed.connect(self.handle_login)
         form_layout.addWidget(self.login_btn)
 
-        # Quick demo fill pill
-        self.demo_pill = QPushButton("⚡ Auto-fill credentials: admin / admin123")
-        self.demo_pill.setStyleSheet("""
-            QPushButton {
-                background: rgba(30, 41, 59, 0.5);
-                border: 1px dashed #334155;
-                color: #94a3b8;
-                border-radius: 8px;
-                padding: 6px 12px;
-                font-size: 11px;
-                font-weight: 500;
-            }
-            QPushButton:hover {
-                background: rgba(20, 184, 166, 0.12);
-                border-color: #14b8a6;
-                color: #2dd4bf;
-            }
-        """)
-        self.demo_pill.clicked.connect(self.autofill_demo)
-        form_layout.addWidget(self.demo_pill)
-
         form_layout.addStretch()
 
         # Footer version
@@ -341,12 +317,6 @@ class LoginDialog(QDialog):
         else:
             self.pwd_input.setEchoMode(QLineEdit.Password)
             self.eye_btn.setText("👁")
-
-    def autofill_demo(self):
-        self.user_input.setText("admin")
-        self.pwd_input.setText("admin123")
-        self.status_lbl.setText("✓ Default credentials applied")
-        self.status_lbl.setStyleSheet("color: #10b981; font-size: 12px; font-weight: 500;")
 
     def handle_login(self):
         username = self.user_input.text().strip()

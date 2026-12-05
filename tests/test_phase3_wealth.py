@@ -55,8 +55,32 @@ def test_budget_service():
     assert updated.name == "Nov 2026 Revised Budget"
     st2 = BudgetService.get_budget_status(budget.id)
     assert st2["total_budget_paise"] == 6000000
+    assert st2["total_allotted_paise"] == 1500000
+    assert st2["allocation_hint"] == "Revenue Saver Budget"
     assert len(st2["category_breakdown"]) == 1
     assert st2["category_breakdown"][0]["allocated_paise"] == 1500000
+
+    # Verify Perfect Budget & Higher Budget hints
+    assert BudgetService.get_allocation_hint(6000000, 6000000)[0] == "Perfect Budget"
+    assert BudgetService.get_allocation_hint(7500000, 6000000)[0] == "Higher Budget"
+
+
+def test_category_add_edit_delete():
+    from core.category_service import CategoryService
+    ok, msg, cat = CategoryService.create_category("Pet Care", category_type="Expense")
+    assert ok is True, msg
+    assert cat.name == "Pet Care"
+
+    u_ok, u_msg, updated = CategoryService.update_category(cat.id, "Pet Supplies")
+    assert u_ok is True, u_msg
+    assert updated.name == "Pet Supplies"
+    names = [c.name for c in CategoryService.get_all_categories()]
+    assert "Pet Supplies" in names and "Pet Care" not in names
+
+    d_ok, d_msg = CategoryService.delete_category(cat.id)
+    assert d_ok is True, d_msg
+    names_after = [c.name for c in CategoryService.get_all_categories()]
+    assert "Pet Supplies" not in names_after
 
 def test_savings_service():
     from core.family_service import FamilyService

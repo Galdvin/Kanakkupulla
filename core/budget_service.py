@@ -20,6 +20,18 @@ class BudgetAlertLevel:
 
 class BudgetService:
     @staticmethod
+    def get_allocation_hint(total_allotted_paise: int, total_budget_paise: int) -> Tuple[str, str, str]:
+        """
+        Compares total category allocations against total budget cap.
+        Returns (label, bg_hex, fg_hex).
+        """
+        if total_allotted_paise > total_budget_paise:
+            return ("Higher Budget", "#7c2d12", "#fb923c")
+        if total_allotted_paise == total_budget_paise:
+            return ("Perfect Budget", "#065f46", "#34d399")
+        return ("Revenue Saver Budget", "#0c4a6e", "#38bdf8")
+
+    @staticmethod
     def _validate_budget_inputs(
         name: str,
         total_budget_paise: int,
@@ -231,6 +243,8 @@ class BudgetService:
                 })
 
             member_name = budget.family_member.name if budget.family_member else "Entire Family (Shared)"
+            total_allotted_paise = sum(cb["allocated_paise"] for cb in cat_breakdown)
+            hint_label, _, _ = BudgetService.get_allocation_hint(total_allotted_paise, budget.total_budget_paise)
 
             return {
                 "budget_id": budget.id,
@@ -241,6 +255,8 @@ class BudgetService:
                 "family_member_id": budget.family_member_id,
                 "member_name": member_name,
                 "total_budget_paise": budget.total_budget_paise,
+                "total_allotted_paise": total_allotted_paise,
+                "allocation_hint": hint_label,
                 "total_spent_paise": total_spent_paise,
                 "remaining_paise": remaining_paise,
                 "utilization_pct": round(utilization_pct, 1),
@@ -273,17 +289,22 @@ class BudgetService:
         """Returns aggregate KPI numbers across active budgets"""
         budgets = BudgetService.get_all_budgets()
         total_budgeted = 0
+        total_allotted = 0
         total_spent = 0
 
         for b in budgets:
             st = BudgetService.get_budget_status(b.id)
             if st:
                 total_budgeted += st["total_budget_paise"]
+                total_allotted += st["total_allotted_paise"]
                 total_spent += st["total_spent_paise"]
 
         util_pct = (total_spent / total_budgeted * 100) if total_budgeted > 0 else 0
+        hint_label, _, _ = BudgetService.get_allocation_hint(total_allotted, total_budgeted)
         return {
             "total_budget_paise": total_budgeted,
+            "total_allotted_paise": total_allotted,
+            "allocation_hint": hint_label,
             "total_spent_paise": total_spent,
             "remaining_paise": total_budgeted - total_spent,
             "utilization_pct": round(util_pct, 1),
